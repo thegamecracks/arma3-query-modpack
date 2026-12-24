@@ -50,6 +50,139 @@ EXPECTED_ARMA_OUTPUT = (
 )
 
 
+EXPECTED_HTML_PREFIX = (
+    """<?xml version="1.0" encoding="utf-8"?>
+<html>
+  <!--Created by arma3-query-modpack: https://github.com/thegamecracks/arma3-query-modpack-->
+  <head>
+    <meta name="arma:Type" content="list" />
+    <meta name="generator" content="Arma 3 Launcher - https://arma3.com" />
+    <title>Arma 3</title>
+    <link href="https://fonts.googleapis.com/css?family=Roboto" rel="stylesheet" type="text/css" />
+    <style>
+body {
+	margin: 0;
+	padding: 0;
+	color: #fff;
+	background: #000;
+}
+
+body, th, td {
+	font: 95%/1.3 Roboto, Segoe UI, Tahoma, Arial, Helvetica, sans-serif;
+}
+
+td {
+    padding: 3px 30px 3px 0;
+}
+
+h1 {
+    padding: 20px 20px 0 20px;
+    color: white;
+    font-weight: 200;
+    font-family: segoe ui;
+    font-size: 3em;
+    margin: 0;
+}
+
+em {
+    font-variant: italic;
+    color:silver;
+}
+
+.before-list {
+    padding: 5px 20px 10px 20px;
+}
+
+.mod-list {
+    background: #222222;
+    padding: 20px;
+}
+
+.dlc-list {
+    background: #222222;
+    padding: 20px;
+}
+
+.footer {
+    padding: 20px;
+    color:gray;
+}
+
+.whups {
+    color:gray;
+}
+
+a {
+    color: #D18F21;
+    text-decoration: underline;
+}
+
+a:hover {
+    color:#F1AF41;
+    text-decoration: none;
+}
+
+.from-steam {
+    color: #449EBD;
+}
+.from-local {
+    color: gray;
+}
+
+</style>
+  </head>
+  <body>
+    <h1>Arma 3 Mods</h1>
+    <p class="before-list">
+      <em>To import this preset, drag this file onto the Launcher window. Or click the MODS tab, """
+    """then PRESET in the top right, then IMPORT at the bottom, and finally select this file.</em>
+    </p>
+    <div class="mod-list">
+      <table>
+"""
+)
+
+EXPECTED_HTML_SUFFIX = """      </table>
+    </div>
+    <div class="footer">
+      <span>Created by arma3-query-modpack by thegamecracks.</span>
+    </div>
+  </body>
+</html>"""
+
+
+def _expected_html_row(name: str, steam_id: int) -> str:
+    url = f"https://steamcommunity.com/sharedfiles/filedetails/?id={steam_id}"
+    return (
+        '        <tr data-type="ModContainer">\n'
+        f'          <td data-type="DisplayName">{name}</td>\n'
+        "          <td>\n"
+        '            <span class="from-steam">Steam</span>\n'
+        "          </td>\n"
+        "          <td>\n"
+        f'            <a href="{url}" data-type="Link">{url}</a>\n'
+        "          </td>\n"
+        "        </tr>\n"
+    )
+
+
+class _RecordingStream:
+    def __init__(self, name: str, events: list[str]) -> None:
+        self.name = name
+        self.events = events
+
+    def write(self, text: str) -> int:
+        if self.name == "stdout" and text:
+            self.events.append("stdout.write")
+        elif "Omitted DLC" in text:
+            self.events.append("stderr.omitted")
+        return len(text)
+
+    def flush(self) -> None:
+        if self.name == "stdout":
+            self.events.append("stdout.flush")
+
+
 class _FailingClient(StubA2S):
     async def rules(self) -> ClientEventRules:
         raise ValueError("malformed rules")  # noqa: TRY003
@@ -676,22 +809,148 @@ def test_help_documents_defaults(capsys: pytest.CaptureFixture[str]) -> None:
     assert "default: 3.0" in out
 
 
-@pytest.mark.parametrize("fmt", ["html", "a3ulml"])
-def test_unimplemented_format_fails(
-    fmt: str,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_unimplemented_format_fails(capsys: pytest.CaptureFixture[str]) -> None:
     """Formats scheduled for later issues fail cleanly with exit code 1."""
     assert (
         main(
-            ["arma.thegamecracks.xyz:2303", "-f", fmt],
+            ["arma.thegamecracks.xyz:2303", "-f", "a3ulml"],
             client_factory=client_factory,
         )
         == 1
     )
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert f"ERROR: Output format '{fmt}' is not implemented yet" in captured.err
+    assert "ERROR: Output format 'a3ulml' is not implemented yet" in captured.err
+
+
+def test_html_output_matches_complete_preset(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The HTML formatter emits a complete importable preset for the mods."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    rules = rules_with_entries(
+        [
+            (450814997, False, "Community Base Addons v3.20.0"),
+            (1867660876, False, "Pylon Manager V5"),
+        ],
+    )
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "html"], client_factory=factory) == 0
+    captured = capsys.readouterr()
+    expected = (
+        EXPECTED_HTML_PREFIX
+        + _expected_html_row("Community Base Addons v3.20.0", 450814997)
+        + _expected_html_row("Pylon Manager V5", 1867660876)
+        + EXPECTED_HTML_SUFFIX
+    )
+    assert captured.out == expected
+    assert "\x1b" not in captured.out
+    assert '<div class="dlc-list">' not in captured.out
+    assert "INFO: Server requires 2 mod entries" in captured.err
+
+
+def test_html_output_escapes_mod_names(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """HTML mod names escape XML metacharacters while preserving quotes."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    rules = rules_with_entries([(123, False, 'Mod & <Friends> "1"')])
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "html"], client_factory=factory) == 0
+    out = capsys.readouterr().out
+    assert _expected_html_row('Mod &amp; &lt;Friends&gt; "1"', 123) in out
+    assert "Mod & <Friends>" not in out
+
+
+def test_html_output_for_empty_server(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An empty server still emits the full preset skeleton with an empty table."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    assert (
+        main(
+            ["ia1.420thdelta.net:2303", "-f", "html"],
+            client_factory=client_factory,
+        )
+        == 0
+    )
+    captured = capsys.readouterr()
+    assert captured.out == EXPECTED_HTML_PREFIX + EXPECTED_HTML_SUFFIX
+    assert '<div class="dlc-list">' not in captured.out
+    assert "INFO: Server requires no mods" in captured.err
+
+
+def test_html_output_omits_dlcs_and_logs_each(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Creator DLCs are omitted from HTML and logged in server order."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    rules = rules_with_entries(
+        [
+            (1681170, True, ""),
+            (450814997, False, "Community Base Addons v3.20.0"),
+            (9999999, True, ""),
+        ],
+    )
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "html"], client_factory=factory) == 0
+    captured = capsys.readouterr()
+    assert captured.out == (
+        EXPECTED_HTML_PREFIX
+        + _expected_html_row("Community Base Addons v3.20.0", 450814997)
+        + EXPECTED_HTML_SUFFIX
+    )
+    omitted = [line for line in captured.err.splitlines() if line.startswith("INFO: Omitted DLC")]
+    assert omitted == [
+        "INFO: Omitted DLC 1681170 (Arma 3 Creator DLC: Western Sahara)",
+        "INFO: Omitted DLC 9999999 (unknown dlc)",
+    ]
+
+
+def test_html_flushes_before_logging_omitted_dlcs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """HTML is written and flushed to stdout before omitted DLCs are logged."""
+    events: list[str] = []
+    monkeypatch.setattr(sys, "stdout", _RecordingStream("stdout", events))
+    monkeypatch.setattr(sys, "stderr", _RecordingStream("stderr", events))
+    rules = rules_with_entries([(1681170, True, "")])
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "html"], client_factory=factory) == 0
+    assert events.index("stdout.write") < events.index("stdout.flush")
+    assert events.index("stdout.flush") < events.index("stderr.omitted")
+
+
+def test_html_does_not_query_server_info(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """HTML output only queries rules, so an info failure does not fail the CLI."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return _FailingInfoClient("arma")
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "html"], client_factory=factory) == 0
+    out = capsys.readouterr().out
+    assert out.startswith('<?xml version="1.0" encoding="utf-8"?>')
+    assert out.endswith("</html>")
 
 
 def test_factory_failure_exits_1(capsys: pytest.CaptureFixture[str]) -> None:

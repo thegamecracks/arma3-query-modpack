@@ -22,6 +22,7 @@ from rich.table import Table
 from rich.text import Text
 
 from .dlc import resolve_dlc_name
+from .html_preset import format_html_preset
 from .steam import creator_dlc_url, workshop_url
 
 if TYPE_CHECKING:
@@ -438,7 +439,7 @@ def main(
     )
 
     output_format = args.format or ("rich" if sys.stdout.isatty() else "plain")
-    if output_format not in ("plain", "rich"):
+    if output_format not in ("plain", "rich", "html"):
         logger.error("Output format %r is not implemented yet", output_format)
         return 1
 
@@ -464,7 +465,16 @@ def main(
         output = _format_plain(rules)
         if output:
             print(output, end="", flush=True)
-    else:
+    elif output_format == "rich":
         assert query.info is not None
         Console().print(_format_rich(query.info, rules))
+    else:
+        preset = format_html_preset(rules)
+        print(preset.content, end="", flush=True)
+        for steam_id in preset.omitted_dlcs:
+            logger.info(
+                "Omitted DLC %d (%s)",
+                steam_id,
+                resolve_dlc_name(steam_id),
+            )
     return 0
