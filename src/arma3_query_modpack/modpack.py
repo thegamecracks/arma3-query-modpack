@@ -16,6 +16,11 @@ class Mod:
     steam_id: int
     name: str
 
+    @property
+    def has_workshop_id(self) -> bool:
+        """Whether the Mod reports a defined Workshop ID."""
+        return self.steam_id != 0
+
 
 @dataclass(frozen=True, slots=True)
 class CreatorDlc:

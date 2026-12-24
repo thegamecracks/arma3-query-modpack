@@ -422,19 +422,19 @@ def _format_plain(modpack: Modpack) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _format_counts(rules: Arma3Rules) -> str:
-    total = len(rules.mods)
-    dlcs = sum(1 for mod in rules.mods if mod.dlc)
+def _format_counts(modpack: Modpack) -> str:
+    total = len(modpack.entries)
+    dlcs = sum(1 for entry in modpack.entries if isinstance(entry, CreatorDlc))
     mods = total - dlcs
     mod_label = "mod" if mods == 1 else "mods"
     dlc_label = "DLC" if dlcs == 1 else "DLCs"
     return f"{mods} {mod_label}, {dlcs} {dlc_label}, {total} total"
 
 
-def _format_rich(info: ClientEventInfo, rules: Arma3Rules) -> Table:
+def _format_rich(info: ClientEventInfo, modpack: Modpack) -> Table:
     table = Table(
         title=Text(info.name),
-        caption=_format_counts(rules),
+        caption=_format_counts(modpack),
         box=box.ROUNDED,
         highlight=True,
     )
@@ -442,20 +442,20 @@ def _format_rich(info: ClientEventInfo, rules: Arma3Rules) -> Table:
     table.add_column("Steam ID", justify="right")
     table.add_column("Type")
     table.add_column("Name")
-    for index, mod in enumerate(rules.mods, start=1):
-        if mod.dlc:
+    for index, entry in enumerate(modpack.entries, start=1):
+        if isinstance(entry, CreatorDlc):
             mod_type = "DLC"
-            name = resolve_dlc_name(mod.steam_id)
-            url: str | None = creator_dlc_url(mod.steam_id)
+            name = resolve_dlc_name(entry.steam_id)
+            url: str | None = creator_dlc_url(entry.steam_id)
         else:
             mod_type = "Mod"
-            name = mod.name
-            url = workshop_url(mod.steam_id) if mod.steam_id != 0 else None
+            name = entry.name
+            url = workshop_url(entry.steam_id) if entry.has_workshop_id else None
         name_text = Text()
         name_text.append(name, style=Style(color="light_sky_blue3", link=url))
         table.add_row(
             str(index),
-            str(mod.steam_id),
+            str(entry.steam_id),
             mod_type,
             name_text,
         )
@@ -556,7 +556,7 @@ def main(
             print(output, end="", flush=True)
     elif output_format == "rich":
         assert query.info is not None
-        Console().print(_format_rich(query.info, rules))
+        Console().print(_format_rich(query.info, modpack))
     elif output_format == "html":
         html_preset = format_html_preset(rules)
         _emit_preset(html_preset.content, "html")
