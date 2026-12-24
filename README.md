@@ -9,8 +9,6 @@
 [pypi-badge]: https://img.shields.io/pypi/v/arma3-query-modpack?style=flat-square&logo=pypi
 [release-badge]: https://img.shields.io/github/actions/workflow/status/thegamecracks/arma3-query-modpack/release.yml?style=flat-square&logo=uv&label=release
 
-![arma3-query-modpack demo](https://raw.githubusercontent.com/thegamecracks/arma3-query-modpack/refs/heads/main/docs/demo.gif)
-
 > Finally, I have a new use for my
 > [little-a2s](https://little-a2s.readthedocs.io/) library!
 
@@ -23,6 +21,17 @@ It prints in plain text,
 Launcher presets, and
 [Arma 3 Unix Launcher](https://github.com/muttleyxd/arma3-unix-launcher)
 `.a3ulml` presets.
+
+![arma3-query-modpack demo](https://raw.githubusercontent.com/thegamecracks/arma3-query-modpack/refs/heads/main/docs/demo.gif)
+
+> [!CAUTION]
+>
+> Disclaimer! The source code is vibe coded.
+>
+> I planned out the feature set based on my knowledge of Arma 3 hosting and used
+> my [python-template](https://github.com/thegamecracks/python-template) as a
+> baseline for quality assurance, but I did not hand-write the source code or
+> tests.
 
 ## Table of contents
 
