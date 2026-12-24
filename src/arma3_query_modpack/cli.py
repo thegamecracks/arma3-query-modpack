@@ -38,7 +38,7 @@ if TYPE_CHECKING:
 
 __all__ = ("main",)
 
-logger = logging.getLogger(__name__)
+log = logging.getLogger(__name__)
 
 _FORMATS = ("plain", "rich", "html", "a3ulml")
 _DEFAULT_TIMEOUT = 3.0
@@ -164,7 +164,7 @@ async def _query_server_data(
     *,
     include_info: bool,
 ) -> _ServerQuery:
-    logger.debug(
+    log.debug(
         "Opening A2S query to %s with timeout %s seconds",
         address,
         timeout_seconds,
@@ -189,29 +189,29 @@ async def _query_server(
     try:
         resolved = await address.resolve(resolver)
     except ResolutionError as e:
-        logger.log(
+        log.log(
             logging.ERROR,
             "Failed to resolve SRV record for %s: %s",
             address,
             e,
         )
-        logger.debug("SRV resolution failure details", exc_info=True)
+        log.debug("SRV resolution failure details", exc_info=True)
 
         return None
     except Exception as e:
-        logger.log(
+        log.log(
             logging.ERROR,
             "Failed to resolve SRV record for %s: %s: %s",
             address,
             type(e).__name__,
             e,
         )
-        logger.debug("SRV resolution failure details", exc_info=True)
+        log.debug("SRV resolution failure details", exc_info=True)
 
         return None
 
     display = str(Address(host=address.host, port=resolved.port))
-    logger.info("Querying %s", display)
+    log.info("Querying %s", display)
 
     try:
         return await _query_server_data(
@@ -221,14 +221,14 @@ async def _query_server(
             include_info=include_info,
         )
     except Exception as e:
-        logger.log(
+        log.log(
             logging.ERROR,
             "Failed to query %s: %s: %s",
             display,
             type(e).__name__,
             e,
         )
-        logger.debug("Query failure details", exc_info=True)
+        log.debug("Query failure details", exc_info=True)
 
         return None
 
@@ -362,9 +362,9 @@ def main(
 
     log_undefined_steam_ids(modpack, omitted)
     if rules.mods:
-        logger.info("Server requires %d mod entries", len(rules.mods))
+        log.info("Server requires %d mod entries", len(rules.mods))
     else:
-        logger.info("Server requires no mods")
+        log.info("Server requires no mods")
 
     if output_format == "plain":
         output = _format_plain(modpack)

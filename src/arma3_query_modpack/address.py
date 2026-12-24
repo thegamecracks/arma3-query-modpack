@@ -20,7 +20,7 @@ __all__ = (
     "SrvRecord",
 )
 
-logger = logging.getLogger(__name__)
+log = logging.getLogger(__name__)
 
 DEFAULT_QUERY_PORT = 2303
 _DNS_TIMEOUT = 3.0
@@ -91,11 +91,11 @@ class Address:
         if self.port is not None:
             return ResolvedAddress(host=self.host, port=self.port)
         if _is_ip_address(self.host):
-            logger.debug("Skipping SRV lookup for IP address %s", self.host)
+            log.debug("Skipping SRV lookup for IP address %s", self.host)
             return _assume_default_port(self.host)
 
         qname = f"_arma3._udp.{self.host}"
-        logger.debug("Resolving SRV record for %s", qname)
+        log.debug("Resolving SRV record for %s", qname)
 
         try:
             answers = await resolver.resolve(qname, "SRV", lifetime=_DNS_TIMEOUT)
@@ -110,8 +110,8 @@ class Address:
         record = _select_srv_record(records)
         host = str(record.target).rstrip(".")
         port = record.port + 1
-        logger.info("Resolved SRV record, using query port %d", port)
-        logger.debug(
+        log.info("Resolved SRV record, using query port %d", port)
+        log.debug(
             "Selected SRV target %s:%d (priority %d, weight %d)",
             host,
             port,
@@ -215,7 +215,7 @@ def _is_ip_address(host: str) -> bool:
 
 
 def _assume_default_port(host: str) -> ResolvedAddress:
-    logger.info("No port specified, assuming port %d", DEFAULT_QUERY_PORT)
+    log.info("No port specified, assuming port %d", DEFAULT_QUERY_PORT)
 
     return ResolvedAddress(host=host, port=DEFAULT_QUERY_PORT)
 

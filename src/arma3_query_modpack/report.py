@@ -22,7 +22,7 @@ __all__ = (
     "log_undefined_steam_ids",
 )
 
-logger = logging.getLogger(__name__)
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,23 +52,23 @@ def log_undefined_steam_ids(
     for entry in modpack.entries:
         if isinstance(entry, CreatorDlc):
             if entry.steam_id == 0:
-                logger.warning("Creator DLC has an undefined Steam ID (0)")
+                log.warning("Creator DLC has an undefined Steam ID (0)")
         elif entry.steam_id == 0:
             if omitted_mods[entry.name]:
                 omitted_mods[entry.name] -= 1
-                logger.warning(
+                log.warning(
                     "Mod '%s' has an undefined Steam ID (0) and was omitted",
                     entry.name,
                 )
             else:
-                logger.warning("Mod '%s' has an undefined Steam ID (0)", entry.name)
+                log.warning("Mod '%s' has an undefined Steam ID (0)", entry.name)
 
 
 def log_omitted(entries: Iterable[OmittedEntry]) -> None:
     """Log omitted entries in server order after preset output is flushed."""
     for entry in entries:
         if isinstance(entry, OmittedCreatorDlc):
-            logger.info(
+            log.info(
                 "Omitted DLC %d (%s)",
                 entry.steam_id,
                 resolve_dlc_name(entry.steam_id),
