@@ -12,7 +12,18 @@ authors = [
     { name = "thegamecracks", email = "thegamecracks@thegamecracks.xyz" }
 ]
 classifiers = [
-    "Private :: Do Not Upload",  # prevents accidentally publishing on PyPI
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Games/Entertainment",
+    "Topic :: Games/Entertainment :: First Person Shooters",
+    "Topic :: Games/Entertainment :: Simulation",
+    "Topic :: Internet",
+    "Topic :: Internet :: Name Service (DNS)",
+    "Typing :: Typed",
 ]
 requires-python = ">=3.14"
 dependencies = [
