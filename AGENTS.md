@@ -30,7 +30,7 @@ cover them through `main` rather than testing them directly.
 ## Workflow
 
 When finishing any change, stage new files before running pre-commit hooks, then
-run `prek run -q --all-files`. If hooks modify files, stage them and run it
-again. When finishing a Python change, also run `uv run pytest -q --tb=short`.
-When finishing an issue, end the final commit message body with a closing
-keyword such as `Closes #N`.
+run `prek run -q --all-files`. If hooks modify files, run it again, then stage
+all changes before committing. When finishing a Python change, also run
+`uv run pytest -q --tb=short`. When finishing an issue, end the final commit
+message body with a closing keyword such as `Closes #N`.
