@@ -9,7 +9,7 @@
 [pypi-badge]: https://img.shields.io/pypi/v/arma3-query-modpack?style=flat-square&logo=pypi
 [release-badge]: https://img.shields.io/github/actions/workflow/status/thegamecracks/arma3-query-modpack/release.yml?style=flat-square&logo=uv&label=release
 
-![arma3-query-modpack demo](docs/demo.gif)
+![arma3-query-modpack demo](https://raw.githubusercontent.com/thegamecracks/arma3-query-modpack/refs/heads/main/docs/demo.gif)
 
 > Finally, I have a new use for my
 > [little-a2s](https://little-a2s.readthedocs.io/) library!
