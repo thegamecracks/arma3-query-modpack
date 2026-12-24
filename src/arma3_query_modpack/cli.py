@@ -50,10 +50,8 @@ class _RichLogHandler(RichHandler):
 
     def render_message(self, record: logging.LogRecord, message: str) -> Text:
         """Style the level separately from the highlighted message body."""
-        prefix = f"{record.levelname:<8} > "
-        body = message.removeprefix(prefix)
         message_text = Text(record.message)
-        suffix = body[len(record.message) :]
+        suffix = message.removeprefix(record.message)
         message_text = self.highlighter(message_text)
         message_text.highlight_words(
             cast("list[str]", self.KEYWORDS),
@@ -299,7 +297,7 @@ def _setup_logging(*, verbose: bool) -> None:
     )
     handler.setFormatter(
         logging.Formatter(
-            fmt="{levelname:<8} > {message}",
+            fmt="{message}",
             style="{",
         ),
     )
