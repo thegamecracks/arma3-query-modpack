@@ -7,6 +7,10 @@ root_dir = "."
 
 #############################  Exclusions  ##########################
 
+exclude = [
+    '^https?://(.+?\.)?bistudio\.com',
+]
+
 # Do not skip hidden directories and files
 hidden = true
 
