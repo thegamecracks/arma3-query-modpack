@@ -1,0 +1,24 @@
+{
+  "protocol": 17,
+  "name": "Warriors Haven Framework Test",
+  "map": "Tanoa",
+  "folder": "Arma3",
+  "game": "Warriors Haven Framework (Tanoa)",
+  "id": 0,
+  "players": 0,
+  "max_players": 32,
+  "bots": 0,
+  "type": 100,
+  "environment": 108,
+  "visibility": 0,
+  "vac": 0,
+  "version": "2.22.154258",
+  "extra": {
+    "port": 2302,
+    "steam_id": 90300463684785183,
+    "spectator_port": null,
+    "spectator_name": null,
+    "keywords": "bt,r222,n0,s3,i3,mf,lf,vt,dt,tcoop,g65545,h12adf18e,f1,c-2147483648--2147483648,pl,e0,j0,k0,",
+    "game_id": 107410
+  }
+}

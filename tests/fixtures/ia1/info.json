@@ -1,0 +1,24 @@
+{
+  "protocol": 17,
+  "name": "420th Delta Invade & Annex | New Players Welcome!",
+  "map": "Altis",
+  "folder": "Arma3",
+  "game": "Invade & Annex: Apex Edition",
+  "id": 0,
+  "players": 18,
+  "max_players": 100,
+  "bots": 0,
+  "type": 100,
+  "environment": 108,
+  "visibility": 0,
+  "vac": 0,
+  "version": "2.22.154258",
+  "extra": {
+    "port": 2302,
+    "steam_id": 90300480516476932,
+    "spectator_port": null,
+    "spectator_name": null,
+    "keywords": "bt,r222,n0,s7,i6,mf,lf,vt,dt,tcoop,g65545,h98b7aab3,f0,c-2147483648--2147483648,pl,e15,j0,k0,",
+    "game_id": 107410
+  }
+}

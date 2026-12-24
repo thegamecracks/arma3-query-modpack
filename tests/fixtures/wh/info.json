@@ -1,0 +1,24 @@
+{
+  "protocol": 17,
+  "name": "Warriors Haven Invade & Annex | discord.gg/9uNHvhvJVB",
+  "map": "pja310",
+  "folder": "Arma3",
+  "game": "Warriors Haven Framework (Al Rayak)",
+  "id": 0,
+  "players": 0,
+  "max_players": 40,
+  "bots": 0,
+  "type": 100,
+  "environment": 119,
+  "visibility": 0,
+  "vac": 0,
+  "version": "2.22.154258",
+  "extra": {
+    "port": 2306,
+    "steam_id": 90300304310461445,
+    "spectator_port": null,
+    "spectator_name": null,
+    "keywords": "bt,r222,n0,s3,i3,mf,lf,vt,dt,tcoop,g65545,h8b5c9fa7,f1,c-2147483648--2147483648,pw,e0,j0,k0,",
+    "game_id": 107410
+  }
+}
