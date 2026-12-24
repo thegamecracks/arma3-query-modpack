@@ -1,8 +1,10 @@
 """CLI-seam tests for arma3-query-modpack."""
 
 import asyncio
+from dataclasses import dataclass
 
 import pytest
+from dns.resolver import NXDOMAIN, NoAnswer
 from little_a2s import ClientEventRules
 
 from arma3_query_modpack.cli import main
@@ -50,6 +52,35 @@ class _SlowClient(StubA2S):
     async def rules(self) -> ClientEventRules:
         await asyncio.sleep(1)
         return await super().rules()
+
+
+@dataclass(frozen=True, slots=True)
+class _FakeSrvRecord:
+    priority: int
+    weight: int
+    port: int
+    target: str
+
+
+class _FakeResolver:
+    def __init__(
+        self,
+        result: list[_FakeSrvRecord] | Exception | None = None,
+    ) -> None:
+        self.result = [] if result is None else result
+        self.calls: list[tuple[str, str, float]] = []
+
+    async def resolve(
+        self,
+        qname: str,
+        rdtype: str,
+        *,
+        lifetime: float,
+    ) -> list[_FakeSrvRecord]:
+        self.calls.append((qname, rdtype, lifetime))
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
 
 
 def test_plain_output_for_arma_fixture(capsys: pytest.CaptureFixture[str]) -> None:
@@ -184,12 +215,231 @@ def test_host_only_address_defaults_to_2303(
         seen.append((host, port))
         return StubA2S("ia1")
 
-    assert main([value], client_factory=factory) == 0
+    resolver = _FakeResolver()
+    assert main([value], client_factory=factory, resolver=resolver) == 0
     assert seen == [(expected_host, 2303)]
+    if expected_host == "example.com":
+        assert resolver.calls == [("_arma3._udp.example.com", "SRV", 3.0)]
+    else:
+        assert resolver.calls == []
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "INFO: No port specified; assuming port 2303" in captured.err
     assert f"INFO: Querying {display_address}" in captured.err
+
+
+def test_ip_literal_skips_srv_lookup_with_debug_log(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """IP literals do not trigger SRV lookups and log why they were skipped."""
+    resolver = _FakeResolver()
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("ia1")
+
+    assert main(["127.0.0.1", "-v"], client_factory=factory, resolver=resolver) == 0
+    assert resolver.calls == []
+    err = capsys.readouterr().err
+    assert "DEBUG: Skipping SRV lookup for IP address 127.0.0.1" in err
+    assert "INFO: No port specified; assuming port 2303" in err
+
+
+def test_explicit_port_skips_srv_lookup(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """An explicit query port bypasses SRV resolution even for domain names."""
+    resolver = _FakeResolver([_FakeSrvRecord(0, 0, 2305, "other.example.")])
+    assert (
+        main(
+            ["arma.thegamecracks.xyz:2303"],
+            client_factory=client_factory,
+            resolver=resolver,
+        )
+        == 0
+    )
+    assert resolver.calls == []
+    err = capsys.readouterr().err
+    assert "INFO: Querying arma.thegamecracks.xyz:2303" in err
+    assert "No port specified" not in err
+
+
+def test_srv_record_resolves_query_port(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """SRV records resolve the target host and add one to the game port."""
+    seen: list[tuple[str, int]] = []
+
+    def factory(host: str, port: int) -> StubA2S:
+        seen.append((host, port))
+        return StubA2S("ia1")
+
+    resolver = _FakeResolver(
+        [_FakeSrvRecord(priority=10, weight=20, port=2304, target="game.example.net.")],
+    )
+    assert main(["example.com", "-v"], client_factory=factory, resolver=resolver) == 0
+    assert seen == [("game.example.net", 2305)]
+    assert resolver.calls == [("_arma3._udp.example.com", "SRV", 3.0)]
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    err = captured.err
+    assert "DEBUG: Resolving SRV record for _arma3._udp.example.com" in err
+    assert "INFO: Resolved SRV record, using query port 2305" in err
+    assert "DEBUG: Selected SRV target game.example.net:2305 (priority 10, weight 20)" in err
+    assert "INFO: Querying example.com:2305" in err
+    assert "DEBUG: Opening A2S query to game.example.net:2305 with timeout 3.0 seconds" in err
+    assert "No port specified" not in err
+
+
+@pytest.mark.parametrize(
+    "result",
+    [NXDOMAIN(), NoAnswer(), []],
+    ids=["nxdomain", "no-answer", "empty"],
+)
+def test_missing_srv_record_falls_back_to_2303(
+    result: list[_FakeSrvRecord] | Exception,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Missing or empty SRV answers fall back to the default query port."""
+    seen: list[tuple[str, int]] = []
+
+    def factory(host: str, port: int) -> StubA2S:
+        seen.append((host, port))
+        return StubA2S("ia1")
+
+    resolver = _FakeResolver(result)
+    assert main(["example.com"], client_factory=factory, resolver=resolver) == 0
+    assert seen == [("example.com", 2303)]
+    assert resolver.calls == [("_arma3._udp.example.com", "SRV", 3.0)]
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "INFO: No port specified; assuming port 2303" in captured.err
+    assert "INFO: Querying example.com:2303" in captured.err
+
+
+def test_srv_record_selection_uses_priority_and_weight(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The lowest priority wins, and ties prefer the highest weight."""
+    seen: list[tuple[str, int]] = []
+
+    def factory(host: str, port: int) -> StubA2S:
+        seen.append((host, port))
+        return StubA2S("ia1")
+
+    resolver = _FakeResolver(
+        [
+            _FakeSrvRecord(priority=10, weight=50, port=2302, target="low.example."),
+            _FakeSrvRecord(priority=5, weight=10, port=2310, target="light.example."),
+            _FakeSrvRecord(priority=5, weight=20, port=2311, target="heavy.example."),
+        ],
+    )
+    assert main(["example.com"], client_factory=factory, resolver=resolver) == 0
+    assert seen == [("heavy.example", 2312)]
+    assert capsys.readouterr().out == ""
+
+
+def test_srv_record_selection_preserves_answer_order_on_tie(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Fully tied SRV records keep their original DNS answer order."""
+    seen: list[tuple[str, int]] = []
+
+    def factory(host: str, port: int) -> StubA2S:
+        seen.append((host, port))
+        return StubA2S("ia1")
+
+    resolver = _FakeResolver(
+        [
+            _FakeSrvRecord(priority=0, weight=0, port=2302, target="first.example."),
+            _FakeSrvRecord(priority=0, weight=0, port=2303, target="second.example."),
+        ],
+    )
+    assert main(["example.com"], client_factory=factory, resolver=resolver) == 0
+    assert seen == [("first.example", 2303)]
+    assert capsys.readouterr().out == ""
+
+
+def test_unusable_srv_records_are_filtered_when_valid_record_exists(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Zero and overflowing SRV ports are ignored if another record is usable."""
+    seen: list[tuple[str, int]] = []
+
+    def factory(host: str, port: int) -> StubA2S:
+        seen.append((host, port))
+        return StubA2S("ia1")
+
+    resolver = _FakeResolver(
+        [
+            _FakeSrvRecord(priority=0, weight=0, port=0, target="zero.example."),
+            _FakeSrvRecord(priority=0, weight=0, port=65535, target="overflow.example."),
+            _FakeSrvRecord(priority=0, weight=0, port=2302, target="valid.example."),
+        ],
+    )
+    assert main(["example.com"], client_factory=factory, resolver=resolver) == 0
+    assert seen == [("valid.example", 2303)]
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(
+    ("record", "expected_message"),
+    [
+        (
+            _FakeSrvRecord(0, 0, 0, "unavailable.example."),
+            "SRV record indicates service is unavailable",
+        ),
+        (
+            _FakeSrvRecord(0, 0, 65535, "overflow.example."),
+            "SRV record returned invalid port 65535",
+        ),
+    ],
+    ids=["port-zero", "port-overflow"],
+)
+def test_unusable_srv_record_exits_1(
+    record: _FakeSrvRecord,
+    expected_message: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A service-unavailable or overflowing SRV port fails cleanly."""
+    called = False
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        nonlocal called
+        called = True
+        return StubA2S("ia1")
+
+    resolver = _FakeResolver([record])
+    assert main(["example.com"], client_factory=factory, resolver=resolver) == 1
+    assert not called
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert (
+        f"ERROR: Failed to resolve SRV record for example.com: {expected_message}" in captured.err
+    )
+    assert "INFO: Querying" not in captured.err
+
+
+def test_srv_resolution_failure_exits_1(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Transient DNS failures log the resolution error and exit 1."""
+    resolver = _FakeResolver(TimeoutError("DNS timeout"))
+    assert (
+        main(
+            ["example.com", "-v"],
+            client_factory=client_factory,
+            resolver=resolver,
+        )
+        == 1
+    )
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert (
+        "ERROR: Failed to resolve SRV record for example.com: "
+        "TimeoutError: DNS timeout" in captured.err
+    )
+    assert "DEBUG: SRV resolution failure details" in captured.err
+    assert "INFO: Querying" not in captured.err
 
 
 def test_help_documents_defaults(capsys: pytest.CaptureFixture[str]) -> None:
@@ -199,7 +449,7 @@ def test_help_documents_defaults(capsys: pytest.CaptureFixture[str]) -> None:
     assert exc_info.value.code == 0
     out = capsys.readouterr().out
     assert "HOST[:PORT]" in out
-    assert "default port for host-only addresses:" in out
+    assert "host-only addresses use an SRV record" in out
     assert "2303" in out
     assert "default: plain" in out
     assert "default: 3.0" in out
