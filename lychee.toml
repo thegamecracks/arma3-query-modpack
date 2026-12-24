@@ -11,4 +11,4 @@ root_dir = "."
 hidden = true
 
 # Only check local files
-offline = true
+offline = false
