@@ -294,22 +294,21 @@ def test_rich_output_links_mods_and_dlcs(
         == 0
     )
     out = capsys.readouterr().out
-    assert (
-        re.search(
-            r"\x1b\]8;[^;]*;https://store\.steampowered\.com/app/2647830\x1b\\.*?"
-            r"Arma 3 Creator DLC: Expeditionary Forces",
-            out,
-        )
-        is not None
+    dlc_link = re.search(
+        r"\x1b\]8;[^;]*;https://store\.steampowered\.com/app/2647830\x1b\\"
+        r"\x1b\[[0-9;]*mArma 3 Creator DLC: Expeditionary Forces\x1b\[0m"
+        r"\x1b\]8;;\x1b\\ +│",
+        out,
     )
-    assert (
-        re.search(
-            r"\x1b\]8;[^;]*;https://steamcommunity\.com/sharedfiles/"
-            r"filedetails/\?id=2794721649\x1b\\.*?Advanced Vault System",
-            out,
-        )
-        is not None
+    assert dlc_link is not None
+    mod_link = re.search(
+        r"\x1b\]8;[^;]*;https://steamcommunity\.com/sharedfiles/"
+        r"filedetails/\?id=2794721649\x1b\\"
+        r"\x1b\[[0-9;]*mAdvanced Vault System\x1b\[0m"
+        r"\x1b\]8;;\x1b\\ +│",
+        out,
     )
+    assert mod_link is not None
 
 
 def test_rich_info_failure_exits_1(capsys: pytest.CaptureFixture[str]) -> None:

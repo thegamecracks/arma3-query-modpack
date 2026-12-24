@@ -17,6 +17,7 @@ from dns.resolver import NXDOMAIN, NoAnswer
 from little_a2s import Arma3Rules, AsyncA2S
 from rich import box
 from rich.console import Console
+from rich.style import Style
 from rich.table import Table
 from rich.text import Text
 
@@ -404,11 +405,13 @@ def _format_rich(info: ClientEventInfo, rules: Arma3Rules) -> Table:
             mod_type = "Mod"
             name = mod.name
             url = workshop_url(mod.steam_id)
+        name_text = Text()
+        name_text.append(name, style=Style(color="light_sky_blue3", link=url))
         table.add_row(
             str(index),
             str(mod.steam_id),
             mod_type,
-            Text(name, style=f"link {url}"),
+            name_text,
         )
     return table
 
