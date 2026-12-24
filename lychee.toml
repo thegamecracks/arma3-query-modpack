@@ -9,6 +9,7 @@ root_dir = "."
 
 exclude = [
     '^https?://(.+?\.)?bistudio\.com',
+    '^https?://www\.cloudflare\.com',
 ]
 
 # Pre-commit passes every text file to lychee, not just documentation. Skip
