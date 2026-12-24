@@ -119,6 +119,17 @@ _ROW_TEMPLATE = """        <tr data-type="ModContainer">
         </tr>
 """
 
+_LOCAL_ROW_TEMPLATE = """        <tr data-type="ModContainer">
+          <td data-type="DisplayName">{name}</td>
+          <td>
+            <span class="from-local">Local</span>
+          </td>
+          <td>
+            <span class="whups" data-type="Link" data-meta="local:{meta_name}|{meta_name}|" />
+          </td>
+        </tr>
+"""
+
 _FOOTER = """      </table>
     </div>
     <div class="footer">
@@ -144,11 +155,19 @@ def format_html_preset(rules: Arma3Rules) -> HtmlPreset:
         if mod.dlc:
             omitted_dlcs.append(mod.steam_id)
             continue
-        rows.append(
-            _ROW_TEMPLATE.format(
-                name=escape(mod.name),
-                url=workshop_url(mod.steam_id),
-            ),
-        )
+        if mod.steam_id == 0:
+            rows.append(
+                _LOCAL_ROW_TEMPLATE.format(
+                    name=escape(mod.name),
+                    meta_name=escape(mod.name, {'"': "&quot;"}),
+                ),
+            )
+        else:
+            rows.append(
+                _ROW_TEMPLATE.format(
+                    name=escape(mod.name),
+                    url=workshop_url(mod.steam_id),
+                ),
+            )
     content = _HEADER + "".join(rows) + _FOOTER
     return HtmlPreset(content=content, omitted_dlcs=tuple(omitted_dlcs))

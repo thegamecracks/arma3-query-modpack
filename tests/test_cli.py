@@ -73,6 +73,23 @@ def _expected_html_row(name: str, steam_id: int) -> str:
     )
 
 
+def _expected_html_local_row(name: str, meta_name: str | None = None) -> str:
+    if meta_name is None:
+        meta_name = name
+    return (
+        '        <tr data-type="ModContainer">\n'
+        f'          <td data-type="DisplayName">{name}</td>\n'
+        "          <td>\n"
+        '            <span class="from-local">Local</span>\n'
+        "          </td>\n"
+        "          <td>\n"
+        '            <span class="whups" data-type="Link" '
+        f'data-meta="local:{meta_name}|{meta_name}|" />\n'
+        "          </td>\n"
+        "        </tr>\n"
+    )
+
+
 class _RecordingStream:
     def __init__(self, name: str, events: list[str]) -> None:
         self.name = name
@@ -1042,6 +1059,64 @@ def test_html_output_escapes_mod_names(
     out = capsys.readouterr().out
     assert _expected_html_row('Mod &amp; &lt;Friends&gt; "1"', 123) in out
     assert "Mod & <Friends>" not in out
+
+
+def test_html_output_renders_undefined_workshop_ids_as_local_mods(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Zero-ID Mods use the Launcher's local entry markup in server order."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    rules = rules_with_entries(
+        [
+            (0, False, "Unpublished Mod"),
+            (450814997, False, "Community Base Addons v3.20.0"),
+            (0, True, ""),
+        ],
+    )
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "html"], client_factory=factory) == 0
+    captured = capsys.readouterr()
+    assert captured.out == (
+        EXPECTED_HTML_PREFIX
+        + _expected_html_local_row("Unpublished Mod")
+        + _expected_html_row("Community Base Addons v3.20.0", 450814997)
+        + EXPECTED_HTML_SUFFIX
+    )
+    assert ET.fromstring(captured.out).tag == "html"  # noqa: S314
+    assert "sharedfiles/filedetails/?id=0" not in captured.out
+    warnings = [line for line in captured.err.splitlines() if line.startswith("WARNING:")]
+    assert warnings == [
+        "WARNING: Mod 'Unpublished Mod' has an undefined Steam ID (0)",
+        "WARNING: Mod '' has an undefined Steam ID (0)",
+    ]
+    assert "INFO: Omitted DLC 0 (unknown dlc)" in captured.err
+
+
+def test_html_output_escapes_local_mod_names(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Local Mod names escape XML text and attribute metacharacters separately."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    rules = rules_with_entries([(0, False, 'Mod & <Friends> "1"')])
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "html"], client_factory=factory) == 0
+    out = capsys.readouterr().out
+    assert (
+        _expected_html_local_row(
+            'Mod &amp; &lt;Friends&gt; "1"',
+            "Mod &amp; &lt;Friends&gt; &quot;1&quot;",
+        )
+        in out
+    )
+    assert ET.fromstring(out).tag == "html"  # noqa: S314
 
 
 def test_html_output_for_empty_server(
