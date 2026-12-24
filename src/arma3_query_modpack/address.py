@@ -1,22 +1,75 @@
-"""Parse and format Arma 3 server addresses."""
+"""Parse, format, and resolve Arma 3 server addresses."""
 
 from __future__ import annotations
 
 import ipaddress
+import logging
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from typing import Protocol
+
+from dns.resolver import NXDOMAIN, NoAnswer
 
 __all__ = (
     "DEFAULT_QUERY_PORT",
     "Address",
     "AddressError",
+    "ResolutionError",
     "ResolvedAddress",
+    "Resolver",
+    "SrvRecord",
 )
 
+logger = logging.getLogger(__name__)
+
 DEFAULT_QUERY_PORT = 2303
+_DNS_TIMEOUT = 3.0
 
 
 class AddressError(ValueError):
     """A server address is invalid."""
+
+
+class ResolutionError(Exception):
+    """A server address could not be resolved from SRV records."""
+
+
+class SrvRecord(Protocol):
+    """An SRV answer returned by a DNS resolver."""
+
+    @property
+    def priority(self) -> int:
+        """Return the SRV record priority."""
+        ...
+
+    @property
+    def weight(self) -> int:
+        """Return the SRV record weight."""
+        ...
+
+    @property
+    def port(self) -> int:
+        """Return the SRV record game port."""
+        ...
+
+    @property
+    def target(self) -> object:
+        """Return the SRV record target host."""
+        ...
+
+
+class Resolver(Protocol):
+    """A DNS resolver that can look up SRV records."""
+
+    async def resolve(
+        self,
+        qname: str,
+        rdtype: str,
+        *,
+        lifetime: float,
+    ) -> Iterable[SrvRecord]:
+        """Resolve an SRV query within the given lifetime in seconds."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +85,37 @@ class Address:
         if value.startswith("["):
             return _parse_bracketed_address(value)
         return _parse_unbracketed_address(value)
+
+    async def resolve(self, resolver: Resolver) -> ResolvedAddress:
+        """Resolve the query port, using SRV records for host-only names."""
+        if self.port is not None:
+            return ResolvedAddress(host=self.host, port=self.port)
+        if _is_ip_address(self.host):
+            logger.debug("Skipping SRV lookup for IP address %s", self.host)
+            return _assume_default_port(self.host)
+
+        qname = f"_arma3._udp.{self.host}"
+        logger.debug("Resolving SRV record for %s", qname)
+        try:
+            answers = await resolver.resolve(qname, "SRV", lifetime=_DNS_TIMEOUT)
+        except NXDOMAIN, NoAnswer:
+            return _assume_default_port(self.host)
+        records = list(answers)
+        if not records:
+            return _assume_default_port(self.host)
+
+        record = _select_srv_record(records)
+        host = str(record.target).rstrip(".")
+        port = record.port + 1
+        logger.info("Resolved SRV record, using query port %d", port)
+        logger.debug(
+            "Selected SRV target %s:%d (priority %d, weight %d)",
+            host,
+            port,
+            record.priority,
+            record.weight,
+        )
+        return ResolvedAddress(host=host, port=port)
 
     def __str__(self) -> str:
         """Format the address for display."""
@@ -109,6 +193,40 @@ def _parse_unbracketed_address(value: str) -> Address:
         msg = f"IPv6 addresses must use [HOST]:PORT syntax in {value!r}"
         raise AddressError(msg)
     return Address(host=host, port=_parse_port(port_text))
+
+
+def _is_ip_address(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
+def _assume_default_port(host: str) -> ResolvedAddress:
+    logger.info("No port specified, assuming port %d", DEFAULT_QUERY_PORT)
+    return ResolvedAddress(host=host, port=DEFAULT_QUERY_PORT)
+
+
+def _select_srv_record(records: Sequence[SrvRecord]) -> SrvRecord:
+    valid_records: list[SrvRecord] = []
+    service_unavailable = False
+    invalid_port: int | None = None
+    for record in records:
+        if record.port == 0:
+            service_unavailable = True
+            continue
+        if not 1 <= record.port + 1 <= 65535:
+            invalid_port = record.port
+            continue
+        valid_records.append(record)
+    if not valid_records:
+        if service_unavailable:
+            msg = "SRV record indicates service is unavailable"
+            raise ResolutionError(msg)
+        msg = f"SRV record returned invalid port {invalid_port}"
+        raise ResolutionError(msg)
+    return min(valid_records, key=lambda record: (record.priority, -record.weight))
 
 
 def _format_host(host: str) -> str:

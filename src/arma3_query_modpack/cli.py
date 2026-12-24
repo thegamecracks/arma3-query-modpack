@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import ipaddress
 import logging
 import math
 import sys
@@ -12,8 +11,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, Self, cast
 
-from dns.asyncresolver import Resolver
-from dns.resolver import NXDOMAIN, NoAnswer
+from dns.asyncresolver import Resolver as _DnsResolver
 from little_a2s import Arma3Rules, AsyncA2S
 from rich import box
 from rich.console import Console
@@ -24,7 +22,7 @@ from rich.table import Table
 from rich.text import Text
 
 from .a3ulml import A3ulmlPreset, format_a3ulml
-from .address import DEFAULT_QUERY_PORT, Address, AddressError, ResolvedAddress
+from .address import Address, AddressError, ResolutionError, ResolvedAddress, Resolver
 from .dlc import resolve_dlc_name
 from .html_preset import HtmlPreset, format_html_preset
 from .modpack import CreatorDlc, Modpack
@@ -44,8 +42,7 @@ logger = logging.getLogger(__name__)
 
 _FORMATS = ("plain", "rich", "html", "a3ulml")
 _DEFAULT_TIMEOUT = 3.0
-_DNS_TIMEOUT = 3.0
-_RESOLVER = Resolver()
+_RESOLVER = _DnsResolver()
 
 
 class _RichLogHandler(RichHandler):
@@ -100,34 +97,6 @@ class _A2SClient(Protocol):
 
 
 type _ClientFactory = Callable[[str, int], _A2SClient]
-
-
-class _SrvRecord(Protocol):
-    @property
-    def priority(self) -> int: ...
-
-    @property
-    def weight(self) -> int: ...
-
-    @property
-    def port(self) -> int: ...
-
-    @property
-    def target(self) -> object: ...
-
-
-class _Resolver(Protocol):
-    async def resolve(
-        self,
-        qname: str,
-        rdtype: str,
-        *,
-        lifetime: float,
-    ) -> Iterable[_SrvRecord]: ...
-
-
-class _ResolutionError(Exception):
-    pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,74 +157,6 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _is_ip_address(host: str) -> bool:
-    try:
-        ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return True
-
-
-def _assume_default_port(host: str) -> ResolvedAddress:
-    logger.info("No port specified, assuming port %d", DEFAULT_QUERY_PORT)
-    return ResolvedAddress(host=host, port=DEFAULT_QUERY_PORT)
-
-
-def _select_srv_record(records: Sequence[_SrvRecord]) -> _SrvRecord:
-    valid_records: list[_SrvRecord] = []
-    service_unavailable = False
-    invalid_port: int | None = None
-    for record in records:
-        if record.port == 0:
-            service_unavailable = True
-            continue
-        if not 1 <= record.port + 1 <= 65535:
-            invalid_port = record.port
-            continue
-        valid_records.append(record)
-    if not valid_records:
-        if service_unavailable:
-            msg = "SRV record indicates service is unavailable"
-            raise _ResolutionError(msg)
-        msg = f"SRV record returned invalid port {invalid_port}"
-        raise _ResolutionError(msg)
-    return min(valid_records, key=lambda record: (record.priority, -record.weight))
-
-
-async def _resolve_address(
-    address: Address,
-    resolver: _Resolver,
-) -> ResolvedAddress:
-    if address.port is not None:
-        return ResolvedAddress(host=address.host, port=address.port)
-    if _is_ip_address(address.host):
-        logger.debug("Skipping SRV lookup for IP address %s", address.host)
-        return _assume_default_port(address.host)
-
-    qname = f"_arma3._udp.{address.host}"
-    logger.debug("Resolving SRV record for %s", qname)
-    try:
-        answers = await resolver.resolve(qname, "SRV", lifetime=_DNS_TIMEOUT)
-    except NXDOMAIN, NoAnswer:
-        return _assume_default_port(address.host)
-    records = list(answers)
-    if not records:
-        return _assume_default_port(address.host)
-
-    record = _select_srv_record(records)
-    host = str(record.target).rstrip(".")
-    port = record.port + 1
-    logger.info("Resolved SRV record, using query port %d", port)
-    logger.debug(
-        "Selected SRV target %s:%d (priority %d, weight %d)",
-        host,
-        port,
-        record.priority,
-        record.weight,
-    )
-    return ResolvedAddress(host=host, port=port)
-
-
 async def _query_server_data(
     address: ResolvedAddress,
     timeout_seconds: float,
@@ -279,13 +180,13 @@ async def _query_server(
     address: Address,
     timeout_seconds: float,
     client_factory: _ClientFactory,
-    resolver: _Resolver,
+    resolver: Resolver,
     *,
     include_info: bool,
 ) -> _ServerQuery | None:
     try:
-        resolved = await _resolve_address(address, resolver)
-    except _ResolutionError as e:
+        resolved = await address.resolve(resolver)
+    except ResolutionError as e:
         logger.log(
             logging.ERROR,
             "Failed to resolve SRV record for %s: %s",
@@ -413,7 +314,7 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     client_factory: _ClientFactory = AsyncA2S.from_addr,
-    resolver: _Resolver = _RESOLVER,
+    resolver: Resolver = _RESOLVER,
 ) -> int:
     """Run the command line interface and return the exit code."""
     parser = _build_parser()
