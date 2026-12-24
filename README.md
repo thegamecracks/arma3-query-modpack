@@ -11,13 +11,18 @@
 
 <!-- TODO: Record a vhs demo of the CLI and embed it here. -->
 
-`arma3-query-modpack` queries an Arma 3 server with
-[little-a2s](https://little-a2s.readthedocs.io/) and prints the modpack for that
-server. Output can be plain text, a `rich` table, an Arma 3 Launcher HTML
-preset, or an
+> Finally, I have a new use for my
+> [little-a2s](https://little-a2s.readthedocs.io/) library!
+
+`arma3-query-modpack` is a CLI to query and present modpacks of Arma 3 servers
+using [A2S](https://developer.valvesoftware.com/wiki/Server_queries) and Real
+Virtuality's
+[Server Browser Protocol](https://community.bistudio.com/wiki/Arma_3:_ServerBrowserProtocol3).
+It prints in plain text,
+[Rich](https://rich.readthedocs.io/en/stable/introduction.html) tables, Arma 3
+Launcher presets, and
 [Arma 3 Unix Launcher](https://github.com/muttleyxd/arma3-unix-launcher)
-`.a3ulml` preset. This lets you check which mods a server requires without
-launching Arma 3.
+`.a3ulml` presets.
 
 ## Table of contents
 
@@ -27,13 +32,12 @@ launching Arma 3.
   - [Table of contents](#table-of-contents)
   - [Installation](#installation)
   - [Usage](#usage)
-    - [Arguments](#arguments)
-    - [Exit codes](#exit-codes)
-    - [Logging](#logging)
+    - [Unknown mods](#unknown-mods)
+    - [Creator DLC](#creator-dlc)
   - [Output formats](#output-formats)
     - [Plain](#plain)
     - [Rich](#rich)
-    - [Arma 3 Launcher HTML](#arma-3-launcher-html)
+    - [Arma 3 Launcher](#arma-3-launcher)
     - [Arma 3 Unix Launcher](#arma-3-unix-launcher)
   - [Development](#development)
     - [Running tests](#running-tests)
@@ -45,15 +49,16 @@ launching Arma 3.
 
 ## Installation
 
-Python 3.14 is required. You can install the CLI as a
-[uv tool](https://docs.astral.sh/uv/guides/tools/) from Git:
+Python 3.14 is required. You can install the CLI with pip,
+[pipx](https://pipx.pypa.io/stable/tutorial/getting-started.html), or
+[uv](https://docs.astral.sh/uv/guides/tools/):
 
 ```bash
 uv tool install git+https://github.com/thegamecracks/arma3-query-modpack
 arma3-query-modpack arma.thegamecracks.xyz
 ```
 
-Or clone the repository and run it from the checkout:
+Or clone the repository and run with uv:
 
 ```bash
 git clone https://github.com/thegamecracks/arma3-query-modpack
@@ -63,59 +68,85 @@ uv run arma3-query-modpack arma.thegamecracks.xyz
 
 ## Usage
 
-Pass `HOST:PORT` to query a specific port, or just `HOST` to let the CLI find
-it. For host-only addresses, the CLI looks up the server's `_arma3._udp` SRV
-record, adds 1 to its advertised game port for the query port, and otherwise
-falls back to port 2303. An explicit port skips the SRV lookup. IP literals also
-skip SRV lookups and use port 2303 when no port is given.
+```py
+$ arma3-query-modpack --help
+usage: arma3-query-modpack [-h] [-f {plain,rich,html,a3ulml}] [--timeout TIMEOUT] [-v] HOST[:PORT]
 
-Use bracket syntax for IPv6 addresses, e.g. `[::1]` or `[::1]:2303`. Unbracketed
-IPv6 addresses are rejected as ambiguous.
+Query Arma 3 servers for their modpacks.
 
-### Arguments
+positional arguments:
+  HOST[:PORT]           server address (if no port, lookup SRV record or default 2303)
 
-| Argument        | Description                                                    | Default                              |
-| --------------- | -------------------------------------------------------------- | ------------------------------------ |
-| `HOST[:PORT]`   | Server address; port must be from 1 to 65535                   | SRV record or query port 2303        |
-| `-f`, `--format` | Output format: `plain`, `rich`, `html`, or `a3ulml`            | `rich` on a TTY, `plain` otherwise   |
-| `--timeout`     | Query timeout in seconds; must be finite and greater than 0    | `3.0`                                |
-| `-v`, `--verbose` | Enable DEBUG logging                                          | Off                                  |
-| `-h`, `--help`  | Show usage and exit                                            |                                      |
+options:
+  -h, --help            show this help message and exit
+  -f, --format {plain,rich,html,a3ulml}
+                        output format (default: rich on a TTY, plain otherwise)
+  --timeout TIMEOUT     query timeout in seconds (default: 3.0)
+  -v, --verbose         enable DEBUG logging
+```
 
-### Exit codes
+You can pass host+port to query a specific port, or just the host. The host can
+be an IPv4 address, IPv6 address (pending support in Arma 3), or a domain name.
 
-| Code | Meaning                                                                                  |
-| ---- | ---------------------------------------------------------------------------------------- |
-| `0`  | The query succeeded, including when the server requires no mods.                         |
-| `1`  | SRV resolution or an A2S query or parse failed. The error is logged to stderr with no preset output written to stdout. |
-| `2`  | Invalid arguments or usage.                                                              |
+```bash
+arma3-query-modpack 127.0.0.1
+arma3-query-modpack 127.0.0.1:2303
+arma3-query-modpack arma.thegamecracks.xyz
+arma3-query-modpack arma.thegamecracks.xyz:2303
+arma3-query-modpack [::1]
+arma3-query-modpack [::1]:2303
+```
 
-### Logging
+> [!NOTE]
+>
+> If you give a domain name without a port, the CLI will lookup that domain's
+> `_arma3._udp`
+> [SRV record](https://www.cloudflare.com/learning/dns/dns-records/dns-srv-record/)
+> first to find the game port (see
+> [T127943](https://feedback.bistudio.com/T127943)). If it doesn't exist, it'll
+> resolve A/AAAA records and assume 2303 as the default query port.
 
-Logs are written to stderr, leaving stdout for the requested output. The default
-level is INFO, and `-v/--verbose` enables DEBUG logging with additional details
-and tracebacks for failures. On a terminal, `rich` colours log levels and
-highlights messages; when piped, the messages are plain text with the
-`LEVEL    > message` layout. Because logs never mix into stdout, redirecting a
-preset format to a file captures only the preset.
+`arma3-query-modpack` writes output to stdout, and logs to stderr. You can save
+modpacks by redirecting standard output to a file:
 
-Undefined Steam IDs (zero) produce warnings for every format. When a format
-omits an entry, that omission is also logged: Creator DLCs omitted from HTML and
-`.a3ulml` output at INFO, and Mods with an undefined Steam ID omitted from
-`.a3ulml` output at WARNING.
+```bash
+$ arma3-query-modpack -f html arma.thegamecracks.xyz > thegamecracks_modpack.html
+INFO     > Resolved SRV record, using query port 2303
+INFO     > Querying arma.thegamecracks.xyz:2303
+INFO     > Server requires 29 mod entries
+INFO     > Omitted DLC 2647830 (Arma 3 Creator DLC: Expeditionary Forces)
+INFO     > Omitted DLC 2647760 (Arma 3 Creator DLC: Reaction Forces)
+INFO     > Omitted DLC 1681170 (Arma 3 Creator DLC: Western Sahara)
+$ head thegamecracks_modpack.html
+<?xml version="1.0" encoding="utf-8"?>
+<html>
+  <!--Created by arma3-query-modpack: https://github.com/thegamecracks/arma3-query-modpack-->
+  <head>
+    <meta name="arma:Type" content="list" />
+    <meta name="generator" content="Arma 3 Launcher - https://arma3.com" />
+    <title>Arma 3</title>
+    <link href="https://fonts.googleapis.com/css?family=Roboto" rel="stylesheet" type="text/css" />
+    <style>
+body {
+```
+
+### Unknown mods
+
+If a mod isn't on Steam Workshop or the author never publishes an update to
+their mod, that mod's meta.cpp file will have `publishedid = 0;` instead of a
+Workshop ID. In this case, we can't retrieve the URL to download the mod, and
+only the Arma 3 Launcher will know if you have the mod installed via signature
+verification. All we can do is log it and give you the mod's (reported) name so
+you can find it on workshop if it exists.
+
+### Creator DLC
+
+AFAIK the HTML and Arma 3 Unix Launcher presets don't support loading CDLC, so
+we only log it if the server requires them.
 
 ## Output formats
 
-Use `-f/--format` to choose the output format. The examples below are short
-excerpts from the committed fixture for `arma.thegamecracks.xyz:2303`; log lines
-are omitted.
-
 ### Plain
-
-`plain` is the default when stdout is not a terminal. Each Mod prints its Steam
-ID and raw display name on one line, and each Creator DLC prints `(DLC)`
-followed by its resolved name. Entries stay in server order. An empty server
-writes nothing to stdout.
 
 ```text
 2647830    (DLC) Arma 3 Creator DLC: Expeditionary Forces
@@ -125,13 +156,9 @@ writes nothing to stdout.
 450814997  Community Base Addons v3.20.0
 ```
 
-### Rich
+This is the default when stdout is not a terminal.
 
-`rich` is the default when stdout is a terminal. It displays a table titled with
-the server name, numbered entries, and a count footer. Creator DLCs resolve to
-their names, and Mods with a Workshop ID link to their Steam Workshop page when
-the terminal supports links. This format also queries A2S_INFO for the server
-name.
+### Rich
 
 ```text
                      Warriors Haven Framework Test
@@ -147,20 +174,11 @@ name.
                        26 mods, 3 DLCs, 29 total
 ```
 
-### Arma 3 Launcher HTML
+This is the default when stdout is a terminal. If your terminal supports OSC 8
+hyperlinks, each entry will get links to their corresponding Steam pages. You
+also get the server name as a bonus (only rich queries this).
 
-`html` writes a complete Arma 3 Launcher HTML preset to stdout. Redirect it to a
-file and drag that file onto the Launcher window, or import it from the MODS tab
-using PRESET and IMPORT:
-
-```bash
-arma3-query-modpack -f html wh.thegamecracks.xyz:2307 > modpack.html
-```
-
-The preset includes Mods in server order and omits Creator DLCs. Mods with an
-undefined Steam ID are written as `Local` entries instead of broken Steam links.
-When stdout is a terminal, the HTML is syntax-highlighted; redirected output is
-plain HTML.
+### Arma 3 Launcher
 
 ```html
 <?xml version="1.0" encoding="utf-8"?>
@@ -177,13 +195,20 @@ plain HTML.
         </tr>
 ```
 
-### Arma 3 Unix Launcher
+Choose this format with `arma3-query-modpack -f html ...`, and redirect to a
+file with `> modpack.html`. Use this if you want to download all mods at once by
+dragging it into the Launcher window, or importing it as a preset.
 
-`a3ulml` writes an Arma 3 Unix Launcher `.a3ulml` preset as JSON. Mods are
-sorted case-insensitively by display name, and each entry has `enabled`, `name`,
-and `path` (the Workshop ID as a string). Creator DLCs and Mods with an
-undefined Steam ID are omitted. When stdout is a terminal, the JSON is
-syntax-highlighted; redirected output is plain JSON.
+If this is the only reason you need the CLI though, I would suggest using the
+Launcher's server browser instead. That servers tab can list and download mods
+the same way that this CLI does (A2S queries), and it's usually more convenient
+than sharing modpack files. It also works with Creator DLCs, which modpack files
+don't support (I think).
+
+If you see a `Local` entry, that mod doesn't have a defined Workshop ID (see
+[Unknown mods](#unknown-mods)), so you'll need to download it yourself.
+
+### Arma 3 Unix Launcher
 
 ```json
 {
@@ -201,6 +226,9 @@ syntax-highlighted; redirected output is plain JSON.
     ]
 }
 ```
+
+Basically the same as Arma 3 Launcher presets, but for the
+[Arma 3 Unix Launcher](https://github.com/muttleyxd/arma3-unix-launcher).
 
 ## Development
 

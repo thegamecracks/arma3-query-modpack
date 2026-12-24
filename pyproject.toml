@@ -122,12 +122,14 @@ reflow-mode = "normalize"
 # https://rumdl.dev/md044/#configuration
 names = [
     "Arma",
+    "Arma 3 Unix Launcher",
     "Dependabot",
     "GitHub",
     "lychee",
     "prek",
     "pytest",
     "Python",
+    "Real Virtuality",
     "Ruff",
     "rumdl",
     "uv",
