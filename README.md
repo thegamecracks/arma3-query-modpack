@@ -36,7 +36,7 @@ Python 3.14 is required. You can install the CLI as a
 
 ```bash
 uv tool install git+https://github.com/thegamecracks/arma3-query-modpack
-arma3-query-modpack arma.thegamecracks.xyz:2303
+arma3-query-modpack arma.thegamecracks.xyz
 ```
 
 Or clone the repository and run it from the checkout:
@@ -44,8 +44,14 @@ Or clone the repository and run it from the checkout:
 ```bash
 git clone https://github.com/thegamecracks/arma3-query-modpack
 cd arma3-query-modpack
-uv run arma3-query-modpack arma.thegamecracks.xyz:2303
+uv run arma3-query-modpack arma.thegamecracks.xyz
 ```
+
+Pass `HOST:PORT` to query a specific port, or just `HOST` to let the CLI find
+it. For host-only addresses, the CLI looks up the server's `_arma3._udp` SRV
+record, adds 1 to its advertised game port for the query port, and otherwise
+falls back to port 2303. Use bracket syntax for IPv6 addresses, e.g. `[::1]` or
+`[::1]:2303`.
 
 Use `-f/--format` to choose the output format: `plain`, `rich`, `html`, or
 `a3ulml`. The default is `rich` when stdout is a terminal and `plain` when
