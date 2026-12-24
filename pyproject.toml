@@ -15,7 +15,9 @@ classifiers = [
     "Private :: Do Not Upload",  # prevents accidentally publishing on PyPI
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "little-a2s>=0.7.3",
+]
 
 # https://packaging.python.org/en/latest/specifications/dependency-groups/
 [dependency-groups]
