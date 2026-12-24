@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "codebase-design": {
+      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
+      "skillPath": "skills/engineering/codebase-design/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "testing": {
+      "commit": "499e674cd265b148ef0dcae856570e8e11236b0b",
+      "computedHash": "2c53adc3a365d252067dc47a64e404ad63d5b0d7a2d16f8e502b6e00f94c5f29",
+      "skillPath": "stow/.pi/agent/skills/testing/SKILL.md",
+      "source": "thegamecracks/dotfiles-public",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
