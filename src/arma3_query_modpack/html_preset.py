@@ -3,13 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 from xml.sax.saxutils import escape
 
+from .modpack import CreatorDlc, Modpack
 from .steam import workshop_url
-
-if TYPE_CHECKING:
-    from little_a2s import Arma3Rules
 
 _IMPORT_NOTE = (
     "To import this preset, drag this file onto the Launcher window. "
@@ -147,26 +144,26 @@ class HtmlPreset:
     omitted_dlcs: tuple[int, ...]
 
 
-def format_html_preset(rules: Arma3Rules) -> HtmlPreset:
-    """Render an Arma 3 Launcher HTML preset for the given server rules."""
+def format_html_preset(modpack: Modpack) -> HtmlPreset:
+    """Render an Arma 3 Launcher HTML preset for the given Modpack."""
     rows: list[str] = []
     omitted_dlcs: list[int] = []
-    for mod in rules.mods:
-        if mod.dlc:
-            omitted_dlcs.append(mod.steam_id)
+    for entry in modpack.entries:
+        if isinstance(entry, CreatorDlc):
+            omitted_dlcs.append(entry.steam_id)
             continue
-        if mod.steam_id == 0:
+        if not entry.has_workshop_id:
             rows.append(
                 _LOCAL_ROW_TEMPLATE.format(
-                    name=escape(mod.name),
-                    meta_name=escape(mod.name, {'"': "&quot;"}),
+                    name=escape(entry.name),
+                    meta_name=escape(entry.name, {'"': "&quot;"}),
                 ),
             )
         else:
             rows.append(
                 _ROW_TEMPLATE.format(
-                    name=escape(mod.name),
-                    url=workshop_url(mod.steam_id),
+                    name=escape(entry.name),
+                    url=workshop_url(entry.steam_id),
                 ),
             )
     content = _HEADER + "".join(rows) + _FOOTER

@@ -558,7 +558,7 @@ def main(
         assert query.info is not None
         Console().print(_format_rich(query.info, modpack))
     elif output_format == "html":
-        html_preset = format_html_preset(rules)
+        html_preset = format_html_preset(modpack)
         _emit_preset(html_preset.content, "html")
         for steam_id in html_preset.omitted_dlcs:
             _log_omitted_dlc(steam_id)
