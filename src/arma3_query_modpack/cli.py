@@ -408,11 +408,11 @@ def _format_rich(info: ClientEventInfo, rules: Arma3Rules) -> Table:
         if mod.dlc:
             mod_type = "DLC"
             name = resolve_dlc_name(mod.steam_id)
-            url = creator_dlc_url(mod.steam_id)
+            url: str | None = creator_dlc_url(mod.steam_id)
         else:
             mod_type = "Mod"
             name = mod.name
-            url = workshop_url(mod.steam_id)
+            url = workshop_url(mod.steam_id) if mod.steam_id != 0 else None
         name_text = Text()
         name_text.append(name, style=Style(color="light_sky_blue3", link=url))
         table.add_row(

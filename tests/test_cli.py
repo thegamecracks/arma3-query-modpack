@@ -404,6 +404,43 @@ def test_rich_output_links_mods_and_dlcs(
     assert mod_link is not None
 
 
+def test_rich_output_does_not_link_undefined_steam_ids(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Rich renders zero Workshop IDs without a broken Steam link."""
+    monkeypatch.setenv("COLUMNS", "120")
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    rules = rules_with_entries(
+        [
+            (0, False, "Unpublished Mod"),
+            (450814997, False, "Community Base Addons v3.20.0"),
+        ],
+    )
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "rich"], client_factory=factory) == 0
+    out = capsys.readouterr().out
+    plain = re.sub(r"\x1b\][^\x1b]*\x1b\\|\x1b\[[0-9;]*m", "", out)
+    assert re.search(r"│\s+1 │\s+0 │ Mod\s+│ Unpublished Mod\s+│", plain)
+    assert "sharedfiles/filedetails/?id=0" not in out
+    assert not re.search(
+        r"\x1b\]8;[^;]*;[^\x1b]*\x1b\\\x1b\[[0-9;]*mUnpublished Mod",
+        out,
+    )
+    mod_link = re.search(
+        r"\x1b\]8;[^;]*;https://steamcommunity\.com/sharedfiles/"
+        r"filedetails/\?id=450814997\x1b\\"
+        r"\x1b\[[0-9;]*mCommunity Base Addons v3\.20\.0\x1b\[0m"
+        r"\x1b\]8;;\x1b\\ +│",
+        out,
+    )
+    assert mod_link is not None
+
+
 def test_rich_info_failure_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     """A server info failure while requesting rich output logs and exits 1."""
 
