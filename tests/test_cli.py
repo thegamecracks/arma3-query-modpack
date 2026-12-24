@@ -849,6 +849,7 @@ def test_html_output_matches_complete_preset(
         + _expected_html_row("Community Base Addons v3.20.0", 450814997)
         + _expected_html_row("Pylon Manager V5", 1867660876)
         + EXPECTED_HTML_SUFFIX
+        + "\n"
     )
     assert captured.out == expected
     assert "\x1b" not in captured.out
@@ -888,7 +889,7 @@ def test_html_output_for_empty_server(
         == 0
     )
     captured = capsys.readouterr()
-    assert captured.out == EXPECTED_HTML_PREFIX + EXPECTED_HTML_SUFFIX
+    assert captured.out == EXPECTED_HTML_PREFIX + EXPECTED_HTML_SUFFIX + "\n"
     assert '<div class="dlc-list">' not in captured.out
     assert "INFO: Server requires no mods" in captured.err
 
@@ -916,6 +917,7 @@ def test_html_output_omits_dlcs_and_logs_each(
         EXPECTED_HTML_PREFIX
         + _expected_html_row("Community Base Addons v3.20.0", 450814997)
         + EXPECTED_HTML_SUFFIX
+        + "\n"
     )
     omitted = [line for line in captured.err.splitlines() if line.startswith("INFO: Omitted DLC")]
     assert omitted == [
@@ -975,7 +977,7 @@ def test_html_does_not_query_server_info(
     assert main(["arma.thegamecracks.xyz:2303", "-f", "html"], client_factory=factory) == 0
     out = capsys.readouterr().out
     assert out.startswith('<?xml version="1.0" encoding="utf-8"?>')
-    assert out.endswith("</html>")
+    assert out.endswith("</html>\n")
 
 
 def test_factory_failure_exits_1(capsys: pytest.CaptureFixture[str]) -> None:

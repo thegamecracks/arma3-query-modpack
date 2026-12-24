@@ -475,7 +475,7 @@ def main(
             Console().print(Syntax(preset.content, "html"), end="")
             sys.stdout.flush()
         else:
-            print(preset.content, end="", flush=True)
+            print(preset.content, flush=True)
         for steam_id in preset.omitted_dlcs:
             logger.info(
                 "Omitted DLC %d (%s)",
