@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
-if TYPE_CHECKING:
-    from little_a2s import Arma3Rules
+from .modpack import CreatorDlc, Modpack
 
 
 class A3ulmlMod(BaseModel):
@@ -50,22 +48,22 @@ class A3ulmlPreset:
     omitted: tuple[A3ulmlOmittedEntry, ...]
 
 
-def format_a3ulml(rules: Arma3Rules) -> A3ulmlPreset:
-    """Render an Arma 3 Unix Launcher preset for the given server rules."""
+def format_a3ulml(modpack: Modpack) -> A3ulmlPreset:
+    """Render an Arma 3 Unix Launcher preset for the given Modpack."""
     mods: list[A3ulmlMod] = []
     omitted: list[A3ulmlOmittedEntry] = []
-    for mod in rules.mods:
-        if mod.dlc:
-            omitted.append(A3ulmlOmittedDlc(steam_id=mod.steam_id))
+    for entry in modpack.entries:
+        if isinstance(entry, CreatorDlc):
+            omitted.append(A3ulmlOmittedDlc(steam_id=entry.steam_id))
             continue
-        if mod.steam_id == 0:
-            omitted.append(A3ulmlOmittedMod(name=mod.name))
+        if not entry.has_workshop_id:
+            omitted.append(A3ulmlOmittedMod(name=entry.name))
             continue
         mods.append(
             A3ulmlMod(
                 enabled=True,
-                name=mod.name,
-                path=str(mod.steam_id),
+                name=entry.name,
+                path=str(entry.steam_id),
             ),
         )
     mods.sort(key=lambda mod: mod.name.casefold())

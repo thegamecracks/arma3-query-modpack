@@ -563,7 +563,7 @@ def main(
         for steam_id in html_preset.omitted_dlcs:
             _log_omitted_dlc(steam_id)
     else:
-        a3ulml_preset = format_a3ulml(rules)
+        a3ulml_preset = format_a3ulml(modpack)
         _emit_preset(a3ulml_preset.content, "json")
         _log_a3ulml_omitted(a3ulml_preset.omitted)
     return 0
