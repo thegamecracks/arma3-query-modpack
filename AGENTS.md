@@ -1,16 +1,15 @@
 # AGENTS.md
 
-## Python tooling
+## Tooling references
 
-- Ruff: <https://docs.astral.sh/ruff/llms.txt>
-- ty: <https://docs.astral.sh/ty/llms.txt>
-- uv: <https://docs.astral.sh/uv/llms.txt>
-
-## Code quality tooling
-
-- rumdl: <https://rumdl.dev/global-settings/>
-- lychee: <https://lychee.cli.rs/guides/config/>
-- prek: <https://prek.j178.dev/llms.txt>
+When configuring or troubleshooting Python tooling, read the
+[Ruff](https://docs.astral.sh/ruff/llms.txt),
+[ty](https://docs.astral.sh/ty/llms.txt), or
+[uv](https://docs.astral.sh/uv/llms.txt) docs. When configuring or
+troubleshooting Markdown, link, or hook tooling, read the
+[rumdl](https://rumdl.dev/global-settings/),
+[lychee](https://lychee.cli.rs/guides/config/), or
+[prek](https://prek.j178.dev/llms.txt) docs.
 
 ## Domain language
 
