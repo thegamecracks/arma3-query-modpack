@@ -61,6 +61,15 @@ repos:
         stages: [commit-msg]
         args: []  # allow scopes using [--scopes, "api,backend,cli,frontend"]
 
+  - repo: local
+    hooks:
+      - id: pytest
+        name: pytest
+        entry: uv run pytest
+        language: system
+        pass_filenames: false
+        always_run: true
+
 update:
   cooldown_days: 7
   freeze: true
