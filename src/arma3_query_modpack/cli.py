@@ -463,7 +463,7 @@ def main(
     if output_format == "plain":
         output = _format_plain(rules)
         if output:
-            sys.stdout.write(output)
+            print(output, end="", flush=True)
     else:
         assert query.info is not None
         Console().print(_format_rich(query.info, rules))
