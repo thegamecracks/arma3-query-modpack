@@ -246,9 +246,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "address",
         metavar="HOST[:PORT]",
         type=_parse_address,
-        help=(
-            "server address; host-only addresses use an SRV record or default to query port 2303"
-        ),
+        help="server address (if no port, lookup SRV record or default 2303)",
     )
     parser.add_argument(
         "-f",
