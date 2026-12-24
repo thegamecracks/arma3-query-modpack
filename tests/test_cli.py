@@ -81,6 +81,8 @@ class _RecordingStream:
     def write(self, text: str) -> int:
         if self.name == "stdout" and text:
             self.events.append("stdout.write")
+        elif "has an undefined Steam ID" in text:
+            self.events.append("stderr.warning")
         elif "Omitted DLC" in text:
             self.events.append("stderr.omitted")
         return len(text)
@@ -192,6 +194,54 @@ def test_plain_output_preserves_raw_mod_names(capsys: pytest.CaptureFixture[str]
     assert len(lines) == 56
     assert "3494251315 @Alex Mini Mod_Signed" in lines
     assert "648172507  @GOS Al Rayak" in lines
+
+
+def test_plain_output_tolerates_undefined_steam_ids(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Undefined Steam IDs are warned about per entry while plain still shows zero."""
+    rules = rules_with_entries(
+        [
+            (0, False, "Unpublished Mod"),
+            (450814997, False, "Community Base Addons v3.20.0"),
+            (0, False, "Unpublished Mod"),
+            (0, True, ""),
+        ],
+    )
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303"], client_factory=factory) == 0
+    captured = capsys.readouterr()
+    assert captured.out.splitlines() == [
+        "0          Unpublished Mod",
+        "450814997  Community Base Addons v3.20.0",
+        "0          Unpublished Mod",
+        "0          (DLC) unknown dlc",
+    ]
+    warnings = [line for line in captured.err.splitlines() if line.startswith("WARNING:")]
+    assert warnings == [
+        "WARNING: Mod 'Unpublished Mod' has an undefined Steam ID (0)",
+        "WARNING: Mod 'Unpublished Mod' has an undefined Steam ID (0)",
+        "WARNING: Mod '' has an undefined Steam ID (0)",
+    ]
+
+
+def test_undefined_steam_id_warning_precedes_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The undefined Steam ID warning is logged before stdout is written."""
+    events: list[str] = []
+    monkeypatch.setattr(sys, "stdout", _RecordingStream("stdout", events))
+    monkeypatch.setattr(sys, "stderr", _RecordingStream("stderr", events))
+    rules = rules_with_entries([(0, False, "Unpublished Mod")])
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "plain"], client_factory=factory) == 0
+    assert events.index("stderr.warning") < events.index("stdout.write")
 
 
 def test_empty_server_emits_no_stdout(capsys: pytest.CaptureFixture[str]) -> None:

@@ -469,6 +469,9 @@ def main(
         return 1
 
     rules = query.rules
+    for mod in rules.mods:
+        if mod.steam_id == 0:
+            logger.warning("Mod '%s' has an undefined Steam ID (0)", mod.name)
     if rules.mods:
         logger.info("Server requires %d mod entries", len(rules.mods))
     else:
