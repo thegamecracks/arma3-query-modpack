@@ -12,6 +12,10 @@
 - lychee: <https://lychee.cli.rs/guides/config/>
 - prek: <https://prek.j178.dev/llms.txt>
 
+## Domain language
+
+Use the terms in `GLOSSARY.md` when naming concepts in code, tests, and docs.
+
 ## Workflow
 
 When finishing any change, stage new files before running pre-commit hooks, then
