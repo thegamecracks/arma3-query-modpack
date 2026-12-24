@@ -1,0 +1,55 @@
+# Use prek as a drop-in replacement for pre-commit: https://prek.j178.dev
+default_language_version:
+  python: python3.14
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
+    hooks:
+      - id: check-added-large-files
+      - id: check-case-conflict
+      - id: check-merge-conflict
+      - id: check-illegal-windows-names
+      - id: check-toml
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: fix-byte-order-marker
+      - id: trailing-whitespace
+
+  # uv tool install md-toc
+  # md_toc --in-place github README.md
+  - repo: https://github.com/frnmst/md-toc
+    rev: 3a04f5059fcb6e7a221ec896e51de5c3d56c8f33  # frozen: 9.1.0
+    hooks:
+      - id: md-toc
+        args: [-p, github]  # options: github, gitlab, redcarpet, commonmarker
+
+  - repo: https://github.com/rvben/rumdl-pre-commit
+    rev: 1f6f8de598174a974d62541e46694dfa52d6b563  # frozen: v0.4.3
+    hooks:
+      - id: rumdl-check
+        args: [--fix]
+
+  - repo: https://github.com/lycheeverse/lychee
+    rev: 2bba271688c1abb1503097a064e6c3bc1d1b6a9b  # frozen: lychee-v0.24.2
+    hooks:
+      - id: lychee
+        args: [--no-progress]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # frozen: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: f9a43c7988c5e69c3889462b567eafc3524a8f23  # frozen: v1.5.0
+    hooks:
+      - id: ty
+
+update:
+  cooldown_days: 7
+  freeze: true
+  exclude_tags:
+    - "*-{alpha,beta,rc}*"
+    - "nightly"  # used by lychee

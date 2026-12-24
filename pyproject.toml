@@ -1,0 +1,132 @@
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+# https://packaging.python.org/en/latest/guides/writing-pyproject-toml/
+[project]
+name = "python-template"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "username", email = "username@example.com" }
+]
+classifiers = [
+    "Private :: Do Not Upload",  # prevents accidentally publishing on PyPI
+]
+requires-python = ">=3.14"
+dependencies = []
+
+# https://packaging.python.org/en/latest/specifications/dependency-groups/
+[dependency-groups]
+dev = [
+    "coverage>=7.18.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+]
+
+# https://coverage.readthedocs.io/en/latest/config.html
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 100
+
+[tool.coverage.run]
+branch = true
+source = ["src/"]
+
+# https://docs.pytest.org/en/stable/reference/reference.html#ini-options-ref
+[tool.pytest]
+addopts = ["--cov"]
+
+# https://docs.astral.sh/ruff/configuration/
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["ALL"]
+extend-select = [
+    "A",      # builtin shadowing
+    "ANN",    # annotations
+    "ASYNC",  # async/await
+    "COM",    # trailing commas
+    "DTZ",    # date timezones
+    "E501",   # lines too long
+    "E711",   # None equality
+    "PLC",    # top-level imports
+    "PGH",    # blanket type ignores / noqa
+    "PT",     # pytest
+    "PTH",    # pathlib
+    "RET",    # return values
+    "RUF043", # pytest raises ambiguous pattern
+    "S105",   # hardcoded password strings
+    "S106",   # hardcoded password calls
+    "SLF",    # private member access
+    "SIM108", # ternary operators
+    "TD001",  # todo tags
+    "TD005",  # todo descriptions
+    "TRY400", # log exceptions
+]
+ignore = [
+    # "ARG",     # unused arguments
+    "CPY",     # copyright
+    "D105",    # magic docstring
+    "D203",    # incorrect blank line before class
+    "D213",    # multi line summary second line
+    "EM101",   # raw strings in exceptions
+    "EM102",   # f-strings in exceptions
+    "ERA001",  # commented code
+    # "F403",    # star imports
+    "FIX",     # fixme / todo comments
+    # "PLR0913", # too many arguments
+    # "PLR0917", # too many positional arguments
+    "PLR2004", # magic value comparisons
+    "S101",    # assert statements
+    "T201",    # prints
+    "TC",      # type-checking
+    "TD002",   # todo authors
+    "TD003",   # todo links
+]
+
+[tool.ruff.lint.isort]
+combine-as-imports = true
+
+# https://rumdl.dev/global-settings/
+# Regenerate with `rumdl init --pyproject`
+[tool.rumdl]
+line-length = 80
+exclude = [
+    ".git",
+    ".github",
+    "node_modules",
+    "vendor",
+]
+respect-gitignore = true
+
+[tool.rumdl.MD013]
+code-blocks = false
+tables = false
+reflow = true  # https://rumdl.dev/configuration/#wrap-long-paragraphs
+reflow-mode = "normalize"
+
+[tool.rumdl.MD044]
+# https://rumdl.dev/md044/#configuration
+names = [
+    "Dependabot",
+    "GitHub",
+    "lychee",
+    "prek",
+    "pytest",
+    "Python",
+    "Ruff",
+    "rumdl",
+    "uv",
+    "ty",
+    "zizmor",
+]
+whole-words = true
+
+# https://docs.astral.sh/uv/reference/settings/
+[tool.uv]
+exclude-newer = "7 days"
+exclude-newer-package = { uv-build = "3 days" }
