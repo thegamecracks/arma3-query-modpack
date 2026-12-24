@@ -1,5 +1,14 @@
 # arma3-query-modpack
 
+[![PyPI][pypi-badge]](https://pypi.org/project/arma3-query-modpack/)
+[![release][release-badge]](https://docs.astral.sh/uv/)
+[![tests](https://img.shields.io/github/actions/workflow/status/thegamecracks/arma3-query-modpack/pytest.yml?style=flat-square&logo=pytest&label=tests)](https://docs.pytest.org/)
+[![pre-commit](https://img.shields.io/github/actions/workflow/status/thegamecracks/arma3-query-modpack/pre-commit.yml?style=flat-square&logo=precommit&label=pre-commit)](https://prek.j178.dev/)
+[![zizmor](https://img.shields.io/github/actions/workflow/status/thegamecracks/arma3-query-modpack/zizmor.yml?style=flat-square&logo=githubactions&label=zizmor)](https://docs.zizmor.sh/)
+
+[pypi-badge]: https://img.shields.io/pypi/v/arma3-query-modpack?style=flat-square&logo=pypi
+[release-badge]: https://img.shields.io/github/actions/workflow/status/thegamecracks/arma3-query-modpack/release.yml?style=flat-square&logo=uv&label=release
+
 <!-- TODO: Record a vhs demo of the CLI and embed it here. -->
 
 `arma3-query-modpack` queries an Arma 3 server with
