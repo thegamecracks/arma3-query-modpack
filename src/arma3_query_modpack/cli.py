@@ -18,6 +18,7 @@ from little_a2s import Arma3Rules, AsyncA2S
 from rich import box
 from rich.console import Console
 from rich.style import Style
+from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
@@ -470,7 +471,11 @@ def main(
         Console().print(_format_rich(query.info, rules))
     else:
         preset = format_html_preset(rules)
-        print(preset.content, end="", flush=True)
+        if sys.stdout.isatty():
+            Console().print(Syntax(preset.content, "html"), end="")
+            sys.stdout.flush()
+        else:
+            print(preset.content, end="", flush=True)
         for steam_id in preset.omitted_dlcs:
             logger.info(
                 "Omitted DLC %d (%s)",

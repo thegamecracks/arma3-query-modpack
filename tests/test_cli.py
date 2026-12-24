@@ -182,6 +182,9 @@ class _RecordingStream:
         if self.name == "stdout":
             self.events.append("stdout.flush")
 
+    def isatty(self) -> bool:
+        return False
+
 
 class _FailingClient(StubA2S):
     async def rules(self) -> ClientEventRules:
@@ -849,6 +852,7 @@ def test_html_output_matches_complete_preset(
     )
     assert captured.out == expected
     assert "\x1b" not in captured.out
+    assert "\x1b]" not in captured.out
     assert '<div class="dlc-list">' not in captured.out
     assert "INFO: Server requires 2 mod entries" in captured.err
 
@@ -935,6 +939,27 @@ def test_html_flushes_before_logging_omitted_dlcs(
     assert main(["arma.thegamecracks.xyz:2303", "-f", "html"], client_factory=factory) == 0
     assert events.index("stdout.write") < events.index("stdout.flush")
     assert events.index("stdout.flush") < events.index("stderr.omitted")
+
+
+def test_html_output_highlights_on_tty(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """TTY HTML output is rendered with rich Syntax highlighting."""
+    monkeypatch.setenv("COLUMNS", "120")
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    rules = rules_with_entries([(450814997, False, "Community Base Addons v3.20.0")])
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "html"], client_factory=factory) == 0
+    out = capsys.readouterr().out
+    assert "\x1b[" in out
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", out)
+    assert "Community Base Addons v3.20.0" in plain
+    assert '<div class="mod-list">' in plain
 
 
 def test_html_does_not_query_server_info(
