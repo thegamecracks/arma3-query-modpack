@@ -66,6 +66,7 @@ class _RichLogHandler(RichHandler):
         rendered.append(" > ")
         rendered.append_text(message_text)
         rendered.append(suffix)
+
         return rendered
 
     def render(
@@ -152,6 +153,7 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="enable DEBUG logging",
     )
+
     return parser
 
 
@@ -167,10 +169,12 @@ async def _query_server_data(
         address,
         timeout_seconds,
     )
+
     async with asyncio.timeout(timeout_seconds):
         async with client_factory(address.host, address.port) as client:
             info = await client.info() if include_info else None
             rules = await client.rules()
+
     return _ServerQuery(info=info, rules=Arma3Rules.from_rules(rules))
 
 
@@ -192,6 +196,7 @@ async def _query_server(
             e,
         )
         logger.debug("SRV resolution failure details", exc_info=True)
+
         return None
     except Exception as e:
         logger.log(
@@ -202,10 +207,12 @@ async def _query_server(
             e,
         )
         logger.debug("SRV resolution failure details", exc_info=True)
+
         return None
 
     display = str(Address(host=address.host, port=resolved.port))
     logger.info("Querying %s", display)
+
     try:
         return await _query_server_data(
             resolved,
@@ -222,17 +229,20 @@ async def _query_server(
             e,
         )
         logger.debug("Query failure details", exc_info=True)
+
         return None
 
 
 def _format_plain(modpack: Modpack) -> str:
     lines = []
+
     for entry in modpack.entries:
         if isinstance(entry, CreatorDlc):
             name = resolve_dlc_name(entry.steam_id)
             lines.append(f"{entry.steam_id:<10} (DLC) {name}")
         else:
             lines.append(f"{entry.steam_id:<10} {entry.name}")
+
     if not lines:
         return ""
     return "\n".join(lines) + "\n"
@@ -244,6 +254,7 @@ def _format_counts(modpack: Modpack) -> str:
     mods = total - dlcs
     mod_label = "mod" if mods == 1 else "mods"
     dlc_label = "DLC" if dlcs == 1 else "DLCs"
+
     return f"{mods} {mod_label}, {dlcs} {dlc_label}, {total} total"
 
 
@@ -258,6 +269,7 @@ def _format_rich(info: ClientEventInfo, modpack: Modpack) -> Table:
     table.add_column("Steam ID", justify="right")
     table.add_column("Type")
     table.add_column("Name")
+
     for index, entry in enumerate(modpack.entries, start=1):
         if isinstance(entry, CreatorDlc):
             mod_type = "DLC"
@@ -267,6 +279,7 @@ def _format_rich(info: ClientEventInfo, modpack: Modpack) -> Table:
             mod_type = "Mod"
             name = entry.name
             url = workshop_url(entry.steam_id) if entry.has_workshop_id else None
+
         name_text = Text()
         name_text.append(name, style=Style(color="light_sky_blue3", link=url))
         table.add_row(
@@ -275,6 +288,7 @@ def _format_rich(info: ClientEventInfo, modpack: Modpack) -> Table:
             mod_type,
             name_text,
         )
+
     return table
 
 
@@ -330,6 +344,7 @@ def main(
             include_info=output_format == "rich",
         ),
     )
+
     if query is None:
         return 1
 
@@ -337,6 +352,7 @@ def main(
     modpack = Modpack.from_rules(rules)
     preset: HtmlPreset | A3ulmlPreset | None = None
     omitted: Iterable[OmittedEntry] = ()
+
     if output_format == "html":
         preset = format_html_preset(modpack)
         omitted = preset.omitted
@@ -352,6 +368,7 @@ def main(
 
     if output_format == "plain":
         output = _format_plain(modpack)
+
         if output:
             print(output, end="", flush=True)
     elif output_format == "rich":
@@ -362,4 +379,5 @@ def main(
         syntax = "html" if output_format == "html" else "json"
         _emit_preset(preset.content, syntax)
         log_omitted(omitted)
+
     return 0

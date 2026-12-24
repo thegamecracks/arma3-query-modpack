@@ -12,6 +12,7 @@ def _application_import_violations(path: Path) -> list[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     allowed_module, allowed_name = _ALLOWED_APPLICATION_SEAM
     violations: list[str] = []
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             violations.extend(
@@ -22,15 +23,18 @@ def _application_import_violations(path: Path) -> list[str]:
             )
         elif isinstance(node, ast.ImportFrom):
             module = node.module or ""
+
             if module != _APPLICATION_PACKAGE and not module.startswith(
                 f"{_APPLICATION_PACKAGE}.",
             ):
                 continue
+
             violations.extend(
                 f"{path}:{node.lineno} imports {module}.{alias.name}"
                 for alias in node.names
                 if (module, alias.name) != (allowed_module, allowed_name)
             )
+
     return violations
 
 

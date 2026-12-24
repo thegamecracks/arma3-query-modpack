@@ -48,6 +48,7 @@ def log_undefined_steam_ids(
 ) -> None:
     """Log each entry with an Undefined Steam ID in server order."""
     omitted_mods = Counter(entry.name for entry in omitted if isinstance(entry, OmittedMod))
+
     for entry in modpack.entries:
         if isinstance(entry, CreatorDlc):
             if entry.steam_id == 0:

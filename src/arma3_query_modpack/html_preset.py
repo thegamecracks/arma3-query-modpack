@@ -149,10 +149,12 @@ def format_html_preset(modpack: Modpack) -> HtmlPreset:
     """Render an Arma 3 Launcher HTML preset for the given Modpack."""
     rows: list[str] = []
     omitted: list[OmittedEntry] = []
+
     for entry in modpack.entries:
         if isinstance(entry, CreatorDlc):
             omitted.append(OmittedCreatorDlc(steam_id=entry.steam_id))
             continue
+
         if not entry.has_workshop_id:
             rows.append(
                 _LOCAL_ROW_TEMPLATE.format(
@@ -167,5 +169,7 @@ def format_html_preset(modpack: Modpack) -> HtmlPreset:
                     url=workshop_url(entry.steam_id),
                 ),
             )
+
     content = _HEADER + "".join(rows) + _FOOTER
+
     return HtmlPreset(content=content, omitted=tuple(omitted))

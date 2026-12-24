@@ -36,6 +36,7 @@ def test_stub_returns_fixture_responses() -> None:
         async with client_factory(host, port) as client:
             info = await client.info()
             rules = await client.rules()
+
         assert isinstance(info, ClientEventInfo)
         assert isinstance(rules, ClientEventRules)
         assert info == load_info(slug)

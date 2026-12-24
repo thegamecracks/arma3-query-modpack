@@ -46,6 +46,7 @@ def load_info(slug: str) -> ClientEventInfo:
         if extra_data is not None
         else None
     )
+
     return ClientEventInfo(
         protocol=data["protocol"],
         name=data["name"],
@@ -68,6 +69,7 @@ def load_info(slug: str) -> ClientEventInfo:
 def load_rules(slug: str) -> ClientEventRules:
     """Load a ClientEventRules fixture for the given server slug."""
     data = (FIXTURES_DIR / slug / "rules.bin").read_bytes()
+
     return ClientEventRules.from_reader(Reader(data))
 
 
@@ -79,9 +81,11 @@ def rules_with_dlc_id(slug: str, steam_id: int) -> ClientEventRules:
     if payload.count(old_id) != 1:
         msg = f"expected exactly one 3-byte DLC ID in {slug!r} fixture"
         raise LookupError(msg)
+
     payload = payload.replace(old_id, steam_id.to_bytes(3, "little"))
     chunks = [payload[i : i + 125] for i in range(0, len(payload), 125)]
     total = len(chunks)
+
     return ClientEventRules(
         rules={bytes((index, total)): chunk for index, chunk in enumerate(chunks, start=1)},
     )
@@ -91,6 +95,7 @@ def rules_with_entries(entries: Sequence[tuple[int, bool, str]]) -> ClientEventR
     """Build rules containing the given (steam_id, is_dlc, name) mod entries."""
     payload = bytearray(b"\x03\x00\x00\x00\x00\x00")
     payload.append(len(entries))
+
     for steam_id, dlc, name in entries:
         payload.extend((0).to_bytes(4, "little"))
         id_length = max(1, (steam_id.bit_length() + 7) // 8)
@@ -99,9 +104,11 @@ def rules_with_entries(entries: Sequence[tuple[int, bool, str]]) -> ClientEventR
         encoded_name = name.encode()
         payload.append(len(encoded_name))
         payload.extend(encoded_name)
+
     payload.append(0)
     chunks = [payload[i : i + 125] for i in range(0, len(payload), 125)]
     total = len(chunks)
+
     return ClientEventRules(
         rules={bytes((index, total)): bytes(chunk) for index, chunk in enumerate(chunks, start=1)},
     )
@@ -143,4 +150,5 @@ def client_factory(host: str, port: int) -> StubA2S:
         slug = ADDRESS_TO_SLUG[(host, port)]
     except KeyError:
         raise LookupError(f"Unknown A2S server: {host}:{port}") from None  # noqa: TRY003
+
     return StubA2S(slug)

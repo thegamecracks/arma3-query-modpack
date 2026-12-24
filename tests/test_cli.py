@@ -60,6 +60,7 @@ EXPECTED_HTML_SUFFIX = (_HTML_FIXTURES_DIR / "suffix.html").read_text(encoding="
 
 def _expected_html_row(name: str, steam_id: int) -> str:
     url = f"https://steamcommunity.com/sharedfiles/filedetails/?id={steam_id}"
+
     return (
         '        <tr data-type="ModContainer">\n'
         f'          <td data-type="DisplayName">{name}</td>\n'
@@ -76,6 +77,7 @@ def _expected_html_row(name: str, steam_id: int) -> str:
 def _expected_html_local_row(name: str, meta_name: str | None = None) -> str:
     if meta_name is None:
         meta_name = name
+
     return (
         '        <tr data-type="ModContainer">\n'
         f'          <td data-type="DisplayName">{name}</td>\n'
@@ -102,6 +104,7 @@ class _RecordingStream:
             self.events.append("stderr.warning")
         elif "Omitted" in text:
             self.events.append("stderr.omitted")
+
         return len(text)
 
     def flush(self) -> None:
@@ -125,6 +128,7 @@ class _FailingInfoClient(StubA2S):
 class _SlowClient(StubA2S):
     async def rules(self) -> ClientEventRules:
         await asyncio.sleep(1)
+
         return await super().rules()
 
 
@@ -152,6 +156,7 @@ class _FakeResolver:
         lifetime: float,
     ) -> list[_FakeSrvRecord]:
         self.calls.append((qname, rdtype, lifetime))
+
         if isinstance(self.result, Exception):
             raise self.result
         return self.result
@@ -538,6 +543,7 @@ def test_usage_errors_exit_2(
     """Invalid arguments produce usage errors on stderr with exit code 2."""
     with pytest.raises(SystemExit) as exc_info:
         main(argv, client_factory=client_factory)
+
     assert exc_info.value.code == 2
     captured = capsys.readouterr()
     assert captured.out == ""
@@ -552,6 +558,7 @@ def test_bracket_ipv6_address_is_passed_to_factory(
 
     def factory(host: str, port: int) -> StubA2S:
         seen.append((host, port))
+
         return StubA2S("ia1")
 
     assert main(["[::1]:2303"], client_factory=factory) == 0
@@ -581,15 +588,18 @@ def test_host_only_address_defaults_to_2303(
 
     def factory(host: str, port: int) -> StubA2S:
         seen.append((host, port))
+
         return StubA2S("ia1")
 
     resolver = _FakeResolver()
     assert main([value], client_factory=factory, resolver=resolver) == 0
     assert seen == [(expected_host, 2303)]
+
     if expected_host == "example.com":
         assert resolver.calls == [("_arma3._udp.example.com", "SRV", 3.0)]
     else:
         assert resolver.calls == []
+
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "INFO     > No port specified, assuming port 2303" in captured.err
@@ -639,6 +649,7 @@ def test_srv_record_resolves_query_port(
 
     def factory(host: str, port: int) -> StubA2S:
         seen.append((host, port))
+
         return StubA2S("ia1")
 
     resolver = _FakeResolver(
@@ -672,6 +683,7 @@ def test_missing_srv_record_falls_back_to_2303(
 
     def factory(host: str, port: int) -> StubA2S:
         seen.append((host, port))
+
         return StubA2S("ia1")
 
     resolver = _FakeResolver(result)
@@ -692,6 +704,7 @@ def test_srv_record_selection_uses_priority_and_weight(
 
     def factory(host: str, port: int) -> StubA2S:
         seen.append((host, port))
+
         return StubA2S("ia1")
 
     resolver = _FakeResolver(
@@ -714,6 +727,7 @@ def test_srv_record_selection_preserves_answer_order_on_tie(
 
     def factory(host: str, port: int) -> StubA2S:
         seen.append((host, port))
+
         return StubA2S("ia1")
 
     resolver = _FakeResolver(
@@ -735,6 +749,7 @@ def test_unusable_srv_records_are_filtered_when_valid_record_exists(
 
     def factory(host: str, port: int) -> StubA2S:
         seen.append((host, port))
+
         return StubA2S("ia1")
 
     resolver = _FakeResolver(
@@ -774,6 +789,7 @@ def test_unusable_srv_record_exits_1(
     def factory(_host: str, _port: int) -> StubA2S:
         nonlocal called
         called = True
+
         return StubA2S("ia1")
 
     resolver = _FakeResolver([record])
@@ -815,6 +831,7 @@ def test_help_documents_defaults(capsys: pytest.CaptureFixture[str]) -> None:
     """Help output documents the address form, default format, and timeout."""
     with pytest.raises(SystemExit) as exc_info:
         main(["--help"])
+
     assert exc_info.value.code == 0
     out = " ".join(capsys.readouterr().out.split())
     assert "HOST[:PORT]" in out

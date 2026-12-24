@@ -36,6 +36,7 @@ def format_a3ulml(modpack: Modpack) -> A3ulmlPreset:
     """Render an Arma 3 Unix Launcher preset for the given Modpack."""
     mods: list[A3ulmlMod] = []
     omitted: list[OmittedEntry] = []
+
     for entry in modpack.entries:
         if isinstance(entry, CreatorDlc):
             omitted.append(OmittedCreatorDlc(steam_id=entry.steam_id))
@@ -43,6 +44,7 @@ def format_a3ulml(modpack: Modpack) -> A3ulmlPreset:
         if not entry.has_workshop_id:
             omitted.append(OmittedMod(name=entry.name))
             continue
+
         mods.append(
             A3ulmlMod(
                 enabled=True,
@@ -50,6 +52,8 @@ def format_a3ulml(modpack: Modpack) -> A3ulmlPreset:
                 path=str(entry.steam_id),
             ),
         )
+
     mods.sort(key=lambda mod: mod.name.casefold())
     content = A3ulmlPresetModel(mods=mods).model_dump_json(indent=4)
+
     return A3ulmlPreset(content=content, omitted=tuple(omitted))

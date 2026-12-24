@@ -96,11 +96,14 @@ class Address:
 
         qname = f"_arma3._udp.{self.host}"
         logger.debug("Resolving SRV record for %s", qname)
+
         try:
             answers = await resolver.resolve(qname, "SRV", lifetime=_DNS_TIMEOUT)
         except NXDOMAIN, NoAnswer:
             return _assume_default_port(self.host)
+
         records = list(answers)
+
         if not records:
             return _assume_default_port(self.host)
 
@@ -115,6 +118,7 @@ class Address:
             record.priority,
             record.weight,
         )
+
         return ResolvedAddress(host=host, port=port)
 
     def __str__(self) -> str:
@@ -142,6 +146,7 @@ def _parse_port(port_text: str) -> int:
         raise AddressError(msg)
 
     port = int(port_text)
+
     if not 1 <= port <= 65535:
         msg = f"invalid port {port!r}; expected an integer from 1 to 65535"
         raise AddressError(msg)
@@ -156,17 +161,22 @@ def _invalid_address(value: str) -> AddressError:
 
 def _parse_bracketed_address(value: str) -> Address:
     host, sep, rest = value[1:].partition("]")
+
     if not sep or not host:
         raise _invalid_address(value)
+
     try:
         address = ipaddress.ip_address(host)
     except ValueError as e:
         msg = f"invalid IPv6 address in {value!r}"
         raise AddressError(msg) from e
+
     if address.version != 6:
         msg = f"bracketed host must be an IPv6 address in {value!r}"
         raise AddressError(msg)
+
     host = str(address)
+
     if not rest:
         return Address(host=host, port=None)
     if not rest.startswith(":") or not rest[1:]:
@@ -183,6 +193,7 @@ def _parse_unbracketed_address(value: str) -> Address:
         return Address(host=str(address), port=None)
 
     host, sep, port_text = value.rpartition(":")
+
     if not sep:
         if not value:
             raise _invalid_address(value)
@@ -205,6 +216,7 @@ def _is_ip_address(host: str) -> bool:
 
 def _assume_default_port(host: str) -> ResolvedAddress:
     logger.info("No port specified, assuming port %d", DEFAULT_QUERY_PORT)
+
     return ResolvedAddress(host=host, port=DEFAULT_QUERY_PORT)
 
 
@@ -212,6 +224,7 @@ def _select_srv_record(records: Sequence[SrvRecord]) -> SrvRecord:
     valid_records: list[SrvRecord] = []
     service_unavailable = False
     invalid_port: int | None = None
+
     for record in records:
         if record.port == 0:
             service_unavailable = True
@@ -219,11 +232,14 @@ def _select_srv_record(records: Sequence[SrvRecord]) -> SrvRecord:
         if not 1 <= record.port + 1 <= 65535:
             invalid_port = record.port
             continue
+
         valid_records.append(record)
+
     if not valid_records:
         if service_unavailable:
             msg = "SRV record indicates service is unavailable"
             raise ResolutionError(msg)
+
         msg = f"SRV record returned invalid port {invalid_port}"
         raise ResolutionError(msg)
     return min(valid_records, key=lambda record: (record.priority, -record.weight))
@@ -234,6 +250,7 @@ def _format_host(host: str) -> str:
         address = ipaddress.ip_address(host)
     except ValueError:
         return host
+
     if address.version == 6:
         return f"[{host}]"
     return host
