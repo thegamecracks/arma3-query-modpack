@@ -16,6 +16,12 @@
 
 Use the terms in `GLOSSARY.md` when naming concepts in code, tests, and docs.
 
+## Testing
+
+Test application behavior only through the `arma3_query_modpack.cli.main` CLI
+seam. Treat formatters and other helpers as private implementation details and
+cover them through `main` rather than testing them directly.
+
 ## Workflow
 
 When finishing any change, stage new files before running pre-commit hooks, then
