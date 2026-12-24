@@ -6,7 +6,7 @@ build-backend = "uv_build"
 [project]
 name = "arma3-query-modpack"
 version = "0.1.0"
-description = "Add your description here"
+description = "Query Arma 3 servers for their modpacks."
 readme = "README.md"
 authors = [
     { name = "thegamecracks", email = "thegamecracks@thegamecracks.xyz" }
