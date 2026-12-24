@@ -122,6 +122,7 @@ INFO     > Server requires 29 mod entries
 INFO     > Omitted DLC 2647830 (Arma 3 Creator DLC: Expeditionary Forces)
 INFO     > Omitted DLC 2647760 (Arma 3 Creator DLC: Reaction Forces)
 INFO     > Omitted DLC 1681170 (Arma 3 Creator DLC: Western Sahara)
+
 $ head thegamecracks_modpack.html
 <?xml version="1.0" encoding="utf-8"?>
 <html>
