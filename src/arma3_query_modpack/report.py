@@ -25,14 +25,14 @@ __all__ = (
 log = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class OmittedCreatorDlc:
     """A Creator DLC omitted from a preset."""
 
     steam_id: int
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class OmittedMod:
     """A Mod with an Undefined Steam ID omitted from a preset."""
 

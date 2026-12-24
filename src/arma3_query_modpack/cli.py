@@ -98,7 +98,7 @@ class _A2SClient(Protocol):
 type _ClientFactory = Callable[[str, int], _A2SClient]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _ServerQuery:
     info: ClientEventInfo | None
     rules: Arma3Rules

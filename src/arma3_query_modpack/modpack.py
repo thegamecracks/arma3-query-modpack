@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     from little_a2s import Arma3Rules
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Mod:
     """A Mod reported by an Arma 3 server."""
 
@@ -22,7 +22,7 @@ class Mod:
         return self.steam_id != 0
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class CreatorDlc:
     """A Creator DLC reported by an Arma 3 server."""
 
@@ -32,7 +32,7 @@ class CreatorDlc:
 type ModpackEntry = Mod | CreatorDlc
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Modpack:
     """Mods and Creator DLCs required by an Arma 3 server, in server order."""
 

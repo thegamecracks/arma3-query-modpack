@@ -72,7 +72,7 @@ class Resolver(Protocol):
         ...
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Address:
     """A server address with an optional query port."""
 
@@ -128,7 +128,7 @@ class Address:
         return f"{_format_host(self.host)}:{self.port}"
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ResolvedAddress:
     """A server address with a resolved query port."""
 

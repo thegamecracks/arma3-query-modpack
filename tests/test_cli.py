@@ -132,7 +132,7 @@ class _SlowClient(StubA2S):
         return await super().rules()
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _FakeSrvRecord:
     priority: int
     weight: int
@@ -626,7 +626,9 @@ def test_explicit_port_skips_srv_lookup(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """An explicit query port bypasses SRV resolution even for domain names."""
-    resolver = _FakeResolver([_FakeSrvRecord(0, 0, 2305, "other.example.")])
+    resolver = _FakeResolver(
+        [_FakeSrvRecord(priority=0, weight=0, port=2305, target="other.example.")],
+    )
     assert (
         main(
             ["arma.thegamecracks.xyz:2303"],
@@ -768,11 +770,11 @@ def test_unusable_srv_records_are_filtered_when_valid_record_exists(
     ("record", "expected_message"),
     [
         (
-            _FakeSrvRecord(0, 0, 0, "unavailable.example."),
+            _FakeSrvRecord(priority=0, weight=0, port=0, target="unavailable.example."),
             "SRV record indicates service is unavailable",
         ),
         (
-            _FakeSrvRecord(0, 0, 65535, "overflow.example."),
+            _FakeSrvRecord(priority=0, weight=0, port=65535, target="overflow.example."),
             "SRV record returned invalid port 65535",
         ),
     ],

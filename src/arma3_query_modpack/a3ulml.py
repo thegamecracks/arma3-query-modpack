@@ -24,7 +24,7 @@ class A3ulmlPresetModel(BaseModel):
     mods: list[A3ulmlMod]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class A3ulmlPreset:
     """Serialized Arma 3 Unix Launcher preset and omitted entries in server order."""
 

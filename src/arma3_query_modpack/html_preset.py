@@ -137,7 +137,7 @@ _FOOTER = """      </table>
 </html>"""
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class HtmlPreset:
     """Rendered Arma 3 Launcher HTML preset and omitted entries in server order."""
 
