@@ -54,11 +54,16 @@ Python 3.14 is required. You can install the CLI with pip,
 [uv](https://docs.astral.sh/uv/guides/tools/):
 
 ```bash
-uv tool install git+https://github.com/thegamecracks/arma3-query-modpack
-arma3-query-modpack arma.thegamecracks.xyz
+uv tool install arma3-query-modpack
 ```
 
-Or clone the repository and run with uv:
+Or install the development version:
+
+```bash
+uv tool install git+https://github.com/thegamecracks/arma3-query-modpack
+```
+
+Or clone the repository:
 
 ```bash
 git clone https://github.com/thegamecracks/arma3-query-modpack
