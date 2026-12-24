@@ -114,6 +114,7 @@ reflow-mode = "normalize"
 [tool.rumdl.MD044]
 # https://rumdl.dev/md044/#configuration
 names = [
+    "Arma",
     "Dependabot",
     "GitHub",
     "lychee",
