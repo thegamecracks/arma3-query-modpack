@@ -14,5 +14,6 @@
 
 ## Workflow
 
-When finishing any change, run pre-commit hooks with `prek run -q --all-files`.
-When finishing a Python change, also run `uv run pytest -q --tb=short`.
+When finishing any change, stage new files before running pre-commit hooks, then
+run `prek run -q --all-files`. When finishing a Python change, also run
+`uv run pytest -q --tb=short`.
