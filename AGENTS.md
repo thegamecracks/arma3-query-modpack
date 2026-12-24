@@ -16,6 +16,12 @@
 
 Use the terms in `GLOSSARY.md` when naming concepts in code, tests, and docs.
 
+## Design and testing skills
+
+Before changing a module interface, load the `codebase-design` skill. Before
+writing or changing tests, load the `testing` skill and confirm test seams with
+the user.
+
 ## Testing
 
 Test application behavior only through the `arma3_query_modpack.cli.main` CLI
