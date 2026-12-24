@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator, Iterable
 from dataclasses import dataclass
 from xml.sax.saxutils import escape
 
-from .modpack import CreatorDlc, Modpack
+from .modpack import CreatorDlc, Modpack, ModpackEntry
 from .report import OmittedCreatorDlc, OmittedEntry
 from .steam import workshop_url
 
@@ -145,31 +146,36 @@ class HtmlPreset:
     omitted: tuple[OmittedEntry, ...]
 
 
-def format_html_preset(modpack: Modpack) -> HtmlPreset:
-    """Render an Arma 3 Launcher HTML preset for the given Modpack."""
-    rows: list[str] = []
-    omitted: list[OmittedEntry] = []
-
-    for entry in modpack.entries:
+def _iter_rows(entries: Iterable[ModpackEntry]) -> Generator[str]:
+    for entry in entries:
         if isinstance(entry, CreatorDlc):
-            omitted.append(OmittedCreatorDlc(steam_id=entry.steam_id))
             continue
 
         if not entry.has_workshop_id:
-            rows.append(
-                _LOCAL_ROW_TEMPLATE.format(
-                    name=escape(entry.name),
-                    meta_name=escape(entry.name, {'"': "&quot;"}),
-                ),
+            yield _LOCAL_ROW_TEMPLATE.format(
+                name=escape(entry.name),
+                meta_name=escape(entry.name, {'"': "&quot;"}),
             )
         else:
-            rows.append(
-                _ROW_TEMPLATE.format(
-                    name=escape(entry.name),
-                    url=workshop_url(entry.steam_id),
-                ),
+            yield _ROW_TEMPLATE.format(
+                name=escape(entry.name),
+                url=workshop_url(entry.steam_id),
             )
 
-    content = _HEADER + "".join(rows) + _FOOTER
 
-    return HtmlPreset(content=content, omitted=tuple(omitted))
+def _iter_omitted_entries(
+    entries: Iterable[ModpackEntry],
+) -> Generator[OmittedEntry]:
+    for entry in entries:
+        if isinstance(entry, CreatorDlc):
+            yield OmittedCreatorDlc(steam_id=entry.steam_id)
+
+
+def format_html_preset(modpack: Modpack) -> HtmlPreset:
+    """Render an Arma 3 Launcher HTML preset for the given Modpack."""
+    content = _HEADER + "".join(_iter_rows(modpack.entries)) + _FOOTER
+
+    return HtmlPreset(
+        content=content,
+        omitted=tuple(_iter_omitted_entries(modpack.entries)),
+    )

@@ -42,7 +42,6 @@ log = logging.getLogger(__name__)
 
 _FORMATS = ("plain", "rich", "html", "a3ulml")
 _DEFAULT_TIMEOUT = 3.0
-_RESOLVER = _DnsResolver()
 
 
 class _RichLogHandler(RichHandler):
@@ -234,14 +233,12 @@ async def _query_server(
 
 
 def _format_plain(modpack: Modpack) -> str:
-    lines = []
-
-    for entry in modpack.entries:
-        if isinstance(entry, CreatorDlc):
-            name = resolve_dlc_name(entry.steam_id)
-            lines.append(f"{entry.steam_id:<10} (DLC) {name}")
-        else:
-            lines.append(f"{entry.steam_id:<10} {entry.name}")
+    lines = [
+        f"{entry.steam_id:<10} (DLC) {resolve_dlc_name(entry.steam_id)}"
+        if isinstance(entry, CreatorDlc)
+        else f"{entry.steam_id:<10} {entry.name}"
+        for entry in modpack.entries
+    ]
 
     if not lines:
         return ""
@@ -326,12 +323,15 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     client_factory: _ClientFactory = AsyncA2S.from_addr,
-    resolver: Resolver = _RESOLVER,
+    resolver: Resolver | None = None,
 ) -> int:
     """Run the command line interface and return the exit code."""
     parser = _build_parser()
     args = parser.parse_args(argv)
     _setup_logging(verbose=args.verbose)
+
+    if resolver is None:
+        resolver = _DnsResolver()
 
     output_format = args.format or ("rich" if sys.stdout.isatty() else "plain")
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Generator, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -220,28 +220,33 @@ def _assume_default_port(host: str) -> ResolvedAddress:
     return ResolvedAddress(host=host, port=DEFAULT_QUERY_PORT)
 
 
-def _select_srv_record(records: Sequence[SrvRecord]) -> SrvRecord:
-    valid_records: list[SrvRecord] = []
-    service_unavailable = False
-    invalid_port: int | None = None
-
+def _iter_valid_srv_records(
+    records: Iterable[SrvRecord],
+) -> Generator[SrvRecord]:
     for record in records:
         if record.port == 0:
-            service_unavailable = True
             continue
         if not 1 <= record.port + 1 <= 65535:
-            invalid_port = record.port
             continue
 
-        valid_records.append(record)
+        yield record
+
+
+def _select_srv_record(records: Sequence[SrvRecord]) -> SrvRecord:
+    valid_records = list(_iter_valid_srv_records(records))
 
     if not valid_records:
-        if service_unavailable:
+        if any(record.port == 0 for record in records):
             msg = "SRV record indicates service is unavailable"
             raise ResolutionError(msg)
 
+        invalid_port = next(
+            (record.port for record in reversed(records) if not 1 <= record.port + 1 <= 65535),
+            None,
+        )
         msg = f"SRV record returned invalid port {invalid_port}"
         raise ResolutionError(msg)
+
     return min(valid_records, key=lambda record: (record.priority, -record.weight))
 
 

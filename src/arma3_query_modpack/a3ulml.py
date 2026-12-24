@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator, Iterable
 from dataclasses import dataclass
 
 from pydantic import BaseModel
 
-from .modpack import CreatorDlc, Modpack
+from .modpack import CreatorDlc, Modpack, ModpackEntry
 from .report import OmittedCreatorDlc, OmittedEntry, OmittedMod
 
 
@@ -32,28 +33,34 @@ class A3ulmlPreset:
     omitted: tuple[OmittedEntry, ...]
 
 
-def format_a3ulml(modpack: Modpack) -> A3ulmlPreset:
-    """Render an Arma 3 Unix Launcher preset for the given Modpack."""
-    mods: list[A3ulmlMod] = []
-    omitted: list[OmittedEntry] = []
-
-    for entry in modpack.entries:
-        if isinstance(entry, CreatorDlc):
-            omitted.append(OmittedCreatorDlc(steam_id=entry.steam_id))
-            continue
-        if not entry.has_workshop_id:
-            omitted.append(OmittedMod(name=entry.name))
+def _iter_mods(entries: Iterable[ModpackEntry]) -> Generator[A3ulmlMod]:
+    for entry in entries:
+        if isinstance(entry, CreatorDlc) or not entry.has_workshop_id:
             continue
 
-        mods.append(
-            A3ulmlMod(
-                enabled=True,
-                name=entry.name,
-                path=str(entry.steam_id),
-            ),
+        yield A3ulmlMod(
+            enabled=True,
+            name=entry.name,
+            path=str(entry.steam_id),
         )
 
-    mods.sort(key=lambda mod: mod.name.casefold())
+
+def _iter_omitted_entries(
+    entries: Iterable[ModpackEntry],
+) -> Generator[OmittedEntry]:
+    for entry in entries:
+        if isinstance(entry, CreatorDlc):
+            yield OmittedCreatorDlc(steam_id=entry.steam_id)
+        elif not entry.has_workshop_id:
+            yield OmittedMod(name=entry.name)
+
+
+def format_a3ulml(modpack: Modpack) -> A3ulmlPreset:
+    """Render an Arma 3 Unix Launcher preset for the given Modpack."""
+    mods = sorted(_iter_mods(modpack.entries), key=lambda mod: mod.name.casefold())
     content = A3ulmlPresetModel(mods=mods).model_dump_json(indent=4)
 
-    return A3ulmlPreset(content=content, omitted=tuple(omitted))
+    return A3ulmlPreset(
+        content=content,
+        omitted=tuple(_iter_omitted_entries(modpack.entries)),
+    )

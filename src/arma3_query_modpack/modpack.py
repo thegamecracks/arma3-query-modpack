@@ -41,12 +41,11 @@ class Modpack:
     @classmethod
     def from_rules(cls, rules: Arma3Rules) -> Modpack:
         """Classify server rules into a Modpack."""
-        entries: list[ModpackEntry] = []
+        entries = tuple(
+            CreatorDlc(steam_id=mod.steam_id)
+            if mod.dlc
+            else Mod(steam_id=mod.steam_id, name=mod.name)
+            for mod in rules.mods
+        )
 
-        for mod in rules.mods:
-            if mod.dlc:
-                entries.append(CreatorDlc(steam_id=mod.steam_id))
-            else:
-                entries.append(Mod(steam_id=mod.steam_id, name=mod.name))
-
-        return cls(entries=tuple(entries))
+        return cls(entries=entries)
