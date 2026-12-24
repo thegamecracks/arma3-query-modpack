@@ -241,7 +241,7 @@ def test_plain_output_tolerates_undefined_steam_ids(
     assert warnings == [
         "WARNING  > Mod 'Unpublished Mod' has an undefined Steam ID (0)",
         "WARNING  > Mod 'Unpublished Mod' has an undefined Steam ID (0)",
-        "WARNING  > Mod '' has an undefined Steam ID (0)",
+        "WARNING  > Creator DLC has an undefined Steam ID (0)",
     ]
 
 
@@ -965,7 +965,7 @@ def test_a3ulml_omits_mods_with_undefined_steam_ids_in_order(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Zero-ID Mods are omitted and logged in server order alongside DLCs."""
+    """Zero-ID Mods are omitted and warned once in server order alongside DLCs."""
     monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
     rules = rules_with_entries(
         [
@@ -985,27 +985,25 @@ def test_a3ulml_omits_mods_with_undefined_steam_ids_in_order(
     data = json.loads(captured.out)
     assert [mod["path"] for mod in data["mods"]] == ["450814997"]
     assert "0" not in [mod["path"] for mod in data["mods"]]
-    omitted = [line for line in captured.err.splitlines() if "Omitted" in line]
+    omitted = [
+        line for line in captured.err.splitlines() if line.startswith("INFO     > Omitted DLC")
+    ]
     assert omitted == [
         "INFO     > Omitted DLC 1681170 (Arma 3 Creator DLC: Western Sahara)",
-        "WARNING  > Omitted mod 'Unpublished Mod' with undefined Steam ID (0)",
         "INFO     > Omitted DLC 0 (unknown dlc)",
-        "WARNING  > Omitted mod 'Unpublished Mod' with undefined Steam ID (0)",
     ]
     warnings = [line for line in captured.err.splitlines() if line.startswith("WARNING  > ")]
     assert warnings == [
-        "WARNING  > Mod 'Unpublished Mod' has an undefined Steam ID (0)",
-        "WARNING  > Mod '' has an undefined Steam ID (0)",
-        "WARNING  > Mod 'Unpublished Mod' has an undefined Steam ID (0)",
-        "WARNING  > Omitted mod 'Unpublished Mod' with undefined Steam ID (0)",
-        "WARNING  > Omitted mod 'Unpublished Mod' with undefined Steam ID (0)",
+        "WARNING  > Mod 'Unpublished Mod' has an undefined Steam ID (0) and was omitted",
+        "WARNING  > Creator DLC has an undefined Steam ID (0)",
+        "WARNING  > Mod 'Unpublished Mod' has an undefined Steam ID (0) and was omitted",
     ]
 
 
-def test_a3ulml_flushes_before_logging_omitted_mods(
+def test_a3ulml_warns_before_output_for_omitted_mods(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """.a3ulml flushes stdout before logging an omitted zero-ID Mod."""
+    """A zero-ID Mod emits one warning before .a3ulml writes stdout."""
     events: list[str] = []
     monkeypatch.setattr(sys, "stdout", _RecordingStream("stdout", events))
     monkeypatch.setattr(sys, "stderr", _RecordingStream("stderr", events))
@@ -1016,7 +1014,7 @@ def test_a3ulml_flushes_before_logging_omitted_mods(
 
     assert main(["arma.thegamecracks.xyz:2303", "-f", "a3ulml"], client_factory=factory) == 0
     assert events.index("stdout.write") < events.index("stdout.flush")
-    assert events.index("stdout.flush") < events.index("stderr.omitted")
+    assert "stderr.omitted" not in events
     assert events.index("stderr.warning") < events.index("stdout.write")
 
 
@@ -1153,7 +1151,7 @@ def test_html_output_renders_undefined_workshop_ids_as_local_mods(
     warnings = [line for line in captured.err.splitlines() if line.startswith("WARNING  > ")]
     assert warnings == [
         "WARNING  > Mod 'Unpublished Mod' has an undefined Steam ID (0)",
-        "WARNING  > Mod '' has an undefined Steam ID (0)",
+        "WARNING  > Creator DLC has an undefined Steam ID (0)",
     ]
     assert "INFO     > Omitted DLC 0 (unknown dlc)" in captured.err
 

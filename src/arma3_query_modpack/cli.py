@@ -23,10 +23,11 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
-from .a3ulml import A3ulmlOmittedDlc, A3ulmlOmittedEntry, format_a3ulml
+from .a3ulml import A3ulmlPreset, format_a3ulml
 from .dlc import resolve_dlc_name
-from .html_preset import format_html_preset
+from .html_preset import HtmlPreset, format_html_preset
 from .modpack import CreatorDlc, Modpack
+from .report import OmittedEntry, log_omitted, log_undefined_steam_ids
 from .steam import creator_dlc_url, workshop_url
 
 if TYPE_CHECKING:
@@ -470,31 +471,6 @@ def _emit_preset(content: str, syntax: str) -> None:
         print(content, flush=True)
 
 
-def _log_omitted_dlc(steam_id: int) -> None:
-    logger.info(
-        "Omitted DLC %d (%s)",
-        steam_id,
-        resolve_dlc_name(steam_id),
-    )
-
-
-def _log_a3ulml_omitted(entries: Iterable[A3ulmlOmittedEntry]) -> None:
-    for entry in entries:
-        if isinstance(entry, A3ulmlOmittedDlc):
-            _log_omitted_dlc(entry.steam_id)
-        else:
-            logger.warning(
-                "Omitted mod '%s' with undefined Steam ID (0)",
-                entry.name,
-            )
-
-
-def _warn_undefined_steam_ids(rules: Arma3Rules) -> None:
-    for mod in rules.mods:
-        if mod.steam_id == 0:
-            logger.warning("Mod '%s' has an undefined Steam ID (0)", mod.name)
-
-
 def _setup_logging(*, verbose: bool) -> None:
     handler = _RichLogHandler(
         console=Console(stderr=True, soft_wrap=True),
@@ -544,7 +520,16 @@ def main(
 
     rules = query.rules
     modpack = Modpack.from_rules(rules)
-    _warn_undefined_steam_ids(rules)
+    preset: HtmlPreset | A3ulmlPreset | None = None
+    omitted: Iterable[OmittedEntry] = ()
+    if output_format == "html":
+        preset = format_html_preset(modpack)
+        omitted = preset.omitted
+    elif output_format == "a3ulml":
+        preset = format_a3ulml(modpack)
+        omitted = preset.omitted
+
+    log_undefined_steam_ids(modpack, omitted)
     if rules.mods:
         logger.info("Server requires %d mod entries", len(rules.mods))
     else:
@@ -557,13 +542,9 @@ def main(
     elif output_format == "rich":
         assert query.info is not None
         Console().print(_format_rich(query.info, modpack))
-    elif output_format == "html":
-        html_preset = format_html_preset(modpack)
-        _emit_preset(html_preset.content, "html")
-        for steam_id in html_preset.omitted_dlcs:
-            _log_omitted_dlc(steam_id)
     else:
-        a3ulml_preset = format_a3ulml(modpack)
-        _emit_preset(a3ulml_preset.content, "json")
-        _log_a3ulml_omitted(a3ulml_preset.omitted)
+        assert preset is not None
+        syntax = "html" if output_format == "html" else "json"
+        _emit_preset(preset.content, syntax)
+        log_omitted(omitted)
     return 0

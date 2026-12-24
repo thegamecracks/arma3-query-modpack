@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pydantic import BaseModel
 
 from .modpack import CreatorDlc, Modpack
+from .report import OmittedCreatorDlc, OmittedEntry, OmittedMod
 
 
 class A3ulmlMod(BaseModel):
@@ -24,40 +25,23 @@ class A3ulmlPresetModel(BaseModel):
 
 
 @dataclass(frozen=True, slots=True)
-class A3ulmlOmittedDlc:
-    """A Creator DLC omitted from an Arma 3 Unix Launcher preset."""
-
-    steam_id: int
-
-
-@dataclass(frozen=True, slots=True)
-class A3ulmlOmittedMod:
-    """A Mod with an undefined Steam ID omitted from a preset."""
-
-    name: str
-
-
-type A3ulmlOmittedEntry = A3ulmlOmittedDlc | A3ulmlOmittedMod
-
-
-@dataclass(frozen=True, slots=True)
 class A3ulmlPreset:
     """Serialized Arma 3 Unix Launcher preset and omitted entries in server order."""
 
     content: str
-    omitted: tuple[A3ulmlOmittedEntry, ...]
+    omitted: tuple[OmittedEntry, ...]
 
 
 def format_a3ulml(modpack: Modpack) -> A3ulmlPreset:
     """Render an Arma 3 Unix Launcher preset for the given Modpack."""
     mods: list[A3ulmlMod] = []
-    omitted: list[A3ulmlOmittedEntry] = []
+    omitted: list[OmittedEntry] = []
     for entry in modpack.entries:
         if isinstance(entry, CreatorDlc):
-            omitted.append(A3ulmlOmittedDlc(steam_id=entry.steam_id))
+            omitted.append(OmittedCreatorDlc(steam_id=entry.steam_id))
             continue
         if not entry.has_workshop_id:
-            omitted.append(A3ulmlOmittedMod(name=entry.name))
+            omitted.append(OmittedMod(name=entry.name))
             continue
         mods.append(
             A3ulmlMod(
