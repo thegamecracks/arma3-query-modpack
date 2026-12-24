@@ -818,7 +818,7 @@ def test_help_documents_defaults(capsys: pytest.CaptureFixture[str]) -> None:
     assert exc_info.value.code == 0
     out = " ".join(capsys.readouterr().out.split())
     assert "HOST[:PORT]" in out
-    assert "host-only addresses use an SRV record" in out
+    assert "lookup SRV record" in out
     assert "2303" in out
     assert "default: rich on a TTY, plain otherwise" in out
     assert "default: 3.0" in out
