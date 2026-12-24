@@ -2,7 +2,7 @@
 
 import pytest
 
-from python_template import hello
+from arma3_query_modpack import hello
 
 
 def test_hello_default(patched_username: str) -> None:
