@@ -211,8 +211,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "-f",
         "--format",
         choices=_FORMATS,
-        default="plain",
-        help="output format (default: plain)",
+        default=None,
+        help="output format (default: rich on a TTY, plain otherwise)",
     )
     parser.add_argument(
         "--timeout",
@@ -429,8 +429,9 @@ def main(
         force=True,
     )
 
-    if args.format not in ("plain", "rich"):
-        logger.error("Output format %r is not implemented yet", args.format)
+    output_format = args.format or ("rich" if sys.stdout.isatty() else "plain")
+    if output_format not in ("plain", "rich"):
+        logger.error("Output format %r is not implemented yet", output_format)
         return 1
 
     query = asyncio.run(
@@ -439,7 +440,7 @@ def main(
             args.timeout,
             client_factory,
             resolver,
-            include_info=args.format == "rich",
+            include_info=output_format == "rich",
         ),
     )
     if query is None:
@@ -451,7 +452,7 @@ def main(
     else:
         logger.info("Server requires no mods")
 
-    if args.format == "plain":
+    if output_format == "plain":
         output = _format_plain(rules)
         if output:
             sys.stdout.write(output)

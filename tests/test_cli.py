@@ -95,6 +95,42 @@ class _FakeResolver:
         return self.result
 
 
+def test_default_format_is_rich_on_tty(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A terminal stdout defaults to the rich table formatter."""
+    monkeypatch.setenv("COLUMNS", "120")
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    assert main(["arma.thegamecracks.xyz:2303"], client_factory=client_factory) == 0
+    out = capsys.readouterr().out
+    assert "╭" in out
+    assert "Warriors Haven Framework Test" in out
+    assert "26 mods, 3 DLCs, 29 total" in out
+
+
+def test_default_format_is_plain_when_piped(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A piped stdout defaults to plain text output."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    assert main(["arma.thegamecracks.xyz:2303"], client_factory=client_factory) == 0
+    assert capsys.readouterr().out == EXPECTED_ARMA_OUTPUT
+
+
+def test_explicit_plain_format_overrides_tty_default(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Passing -f plain suppresses rich output even on a terminal."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "plain"], client_factory=client_factory) == 0
+    out = capsys.readouterr().out
+    assert out == EXPECTED_ARMA_OUTPUT
+    assert "╭" not in out
+
+
 def test_plain_output_for_arma_fixture(capsys: pytest.CaptureFixture[str]) -> None:
     """The plain formatter prints every entry in server order without a header."""
     assert main(["arma.thegamecracks.xyz:2303"], client_factory=client_factory) == 0
@@ -633,11 +669,11 @@ def test_help_documents_defaults(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as exc_info:
         main(["--help"])
     assert exc_info.value.code == 0
-    out = capsys.readouterr().out
+    out = " ".join(capsys.readouterr().out.split())
     assert "HOST[:PORT]" in out
     assert "host-only addresses use an SRV record" in out
     assert "2303" in out
-    assert "default: plain" in out
+    assert "default: rich on a TTY, plain otherwise" in out
     assert "default: 3.0" in out
 
 
