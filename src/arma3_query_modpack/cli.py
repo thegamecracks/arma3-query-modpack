@@ -22,6 +22,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
+from .a3ulml import format_a3ulml
 from .dlc import resolve_dlc_name
 from .html_preset import format_html_preset
 from .steam import creator_dlc_url, workshop_url
@@ -423,6 +424,20 @@ def _format_rich(info: ClientEventInfo, rules: Arma3Rules) -> Table:
     return table
 
 
+def _emit_preset(content: str, syntax: str, omitted_dlcs: tuple[int, ...]) -> None:
+    if sys.stdout.isatty():
+        Console().print(Syntax(content, syntax))
+        sys.stdout.flush()
+    else:
+        print(content, flush=True)
+    for steam_id in omitted_dlcs:
+        logger.info(
+            "Omitted DLC %d (%s)",
+            steam_id,
+            resolve_dlc_name(steam_id),
+        )
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -440,9 +455,6 @@ def main(
     )
 
     output_format = args.format or ("rich" if sys.stdout.isatty() else "plain")
-    if output_format not in ("plain", "rich", "html"):
-        logger.error("Output format %r is not implemented yet", output_format)
-        return 1
 
     query = asyncio.run(
         _query_server(
@@ -469,17 +481,10 @@ def main(
     elif output_format == "rich":
         assert query.info is not None
         Console().print(_format_rich(query.info, rules))
-    else:
+    elif output_format == "html":
         preset = format_html_preset(rules)
-        if sys.stdout.isatty():
-            Console().print(Syntax(preset.content, "html"), end="")
-            sys.stdout.flush()
-        else:
-            print(preset.content, flush=True)
-        for steam_id in preset.omitted_dlcs:
-            logger.info(
-                "Omitted DLC %d (%s)",
-                steam_id,
-                resolve_dlc_name(steam_id),
-            )
+        _emit_preset(preset.content, "html", preset.omitted_dlcs)
+    else:
+        a3ulml_preset = format_a3ulml(rules)
+        _emit_preset(a3ulml_preset.content, "json", a3ulml_preset.omitted_dlcs)
     return 0

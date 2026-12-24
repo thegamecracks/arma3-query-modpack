@@ -1,6 +1,7 @@
 """CLI-seam tests for arma3-query-modpack."""
 
 import asyncio
+import json
 import re
 import sys
 from dataclasses import dataclass
@@ -718,18 +719,193 @@ def test_help_documents_defaults(capsys: pytest.CaptureFixture[str]) -> None:
     assert "default: 3.0" in out
 
 
-def test_unimplemented_format_fails(capsys: pytest.CaptureFixture[str]) -> None:
-    """Formats scheduled for later issues fail cleanly with exit code 1."""
+def test_a3ulml_output_matches_complete_preset(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The .a3ulml formatter emits a complete pretty-printed 4-space preset."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    rules = rules_with_entries(
+        [
+            (450814997, False, "Community Base Addons v3.20.0"),
+            (1867660876, False, "Pylon Manager V5"),
+        ],
+    )
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "a3ulml"], client_factory=factory) == 0
+    captured = capsys.readouterr()
+    expected = (
+        "{\n"
+        '    "mods": [\n'
+        "        {\n"
+        '            "enabled": true,\n'
+        '            "name": "Community Base Addons v3.20.0",\n'
+        '            "path": "450814997"\n'
+        "        },\n"
+        "        {\n"
+        '            "enabled": true,\n'
+        '            "name": "Pylon Manager V5",\n'
+        '            "path": "1867660876"\n'
+        "        }\n"
+        "    ]\n"
+        "}\n"
+    )
+    assert captured.out == expected
+    assert "\x1b" not in captured.out
+    assert "INFO: Server requires 2 mod entries" in captured.err
+
+
+def test_a3ulml_sorts_mods_case_insensitively_by_raw_name(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Mods sort by casefolded raw names while equal keys keep server order."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    rules = rules_with_entries(
+        [
+            (10, False, "beta"),
+            (11, False, "Alpha"),
+            (12, False, "@zulu"),
+            (13, False, "alpha"),
+        ],
+    )
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "a3ulml"], client_factory=factory) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert [mod["name"] for mod in data["mods"]] == ["@zulu", "Alpha", "alpha", "beta"]
+    assert [mod["path"] for mod in data["mods"]] == ["12", "11", "13", "10"]
+
+
+def test_a3ulml_serialization_shape(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The JSON object, mod keys, and value types match the .a3ulml schema."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    rules = rules_with_entries([(450814997, False, "Community Base Addons v3.20.0")])
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "a3ulml"], client_factory=factory) == 0
+    out = capsys.readouterr().out
+    data = json.loads(out)
+    assert list(data) == ["mods"]
+    assert len(data["mods"]) == 1
+    mod = data["mods"][0]
+    assert list(mod) == ["enabled", "name", "path"]
+    assert mod["enabled"] is True
+    assert isinstance(mod["name"], str)
+    assert isinstance(mod["path"], str)
+    assert mod["path"] == "450814997"
+    assert out.endswith("}\n")
+    assert not out.endswith("}\n\n")
+
+
+def test_a3ulml_output_for_empty_server(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An empty server emits a pretty-printed preset with an empty mods array."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
     assert (
         main(
-            ["arma.thegamecracks.xyz:2303", "-f", "a3ulml"],
+            ["ia1.420thdelta.net:2303", "-f", "a3ulml"],
             client_factory=client_factory,
         )
-        == 1
+        == 0
     )
     captured = capsys.readouterr()
-    assert captured.out == ""
-    assert "ERROR: Output format 'a3ulml' is not implemented yet" in captured.err
+    assert captured.out == '{\n    "mods": []\n}\n'
+    assert "INFO: Server requires no mods" in captured.err
+
+
+def test_a3ulml_omits_dlcs_and_logs_each(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Creator DLCs are omitted from the preset and logged in server order."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    rules = rules_with_entries(
+        [
+            (1681170, True, ""),
+            (450814997, False, "Community Base Addons v3.20.0"),
+            (9999999, True, ""),
+        ],
+    )
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "a3ulml"], client_factory=factory) == 0
+    captured = capsys.readouterr()
+    data = json.loads(captured.out)
+    assert [mod["path"] for mod in data["mods"]] == ["450814997"]
+    omitted = [line for line in captured.err.splitlines() if line.startswith("INFO: Omitted DLC")]
+    assert omitted == [
+        "INFO: Omitted DLC 1681170 (Arma 3 Creator DLC: Western Sahara)",
+        "INFO: Omitted DLC 9999999 (unknown dlc)",
+    ]
+
+
+def test_a3ulml_flushes_before_logging_omitted_dlcs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """.a3ulml is written and flushed to stdout before omitted DLCs are logged."""
+    events: list[str] = []
+    monkeypatch.setattr(sys, "stdout", _RecordingStream("stdout", events))
+    monkeypatch.setattr(sys, "stderr", _RecordingStream("stderr", events))
+    rules = rules_with_entries([(1681170, True, "")])
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "a3ulml"], client_factory=factory) == 0
+    assert events.index("stdout.write") < events.index("stdout.flush")
+    assert events.index("stdout.flush") < events.index("stderr.omitted")
+
+
+def test_a3ulml_output_highlights_on_tty(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """TTY .a3ulml output is rendered with rich Syntax highlighting."""
+    monkeypatch.setenv("COLUMNS", "120")
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    rules = rules_with_entries([(450814997, False, "Community Base Addons v3.20.0")])
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "a3ulml"], client_factory=factory) == 0
+    out = capsys.readouterr().out
+    assert "\x1b[" in out
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", out)
+    assert '"enabled": true' in plain
+    assert '"name": "Community Base Addons v3.20.0"' in plain
+    assert '"path": "450814997"' in plain
+
+
+def test_a3ulml_does_not_query_server_info(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """.a3ulml output only queries rules, so an info failure does not fail the CLI."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return _FailingInfoClient("arma")
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "a3ulml"], client_factory=factory) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert len(data["mods"]) == 26
 
 
 def test_html_output_matches_complete_preset(
