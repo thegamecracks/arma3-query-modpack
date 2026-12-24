@@ -391,7 +391,12 @@ def _format_counts(rules: Arma3Rules) -> str:
 
 
 def _format_rich(info: ClientEventInfo, rules: Arma3Rules) -> Table:
-    table = Table(title=Text(info.name), caption=_format_counts(rules), box=box.ROUNDED)
+    table = Table(
+        title=Text(info.name),
+        caption=_format_counts(rules),
+        box=box.ROUNDED,
+        highlight=True,
+    )
     table.add_column("#", justify="right")
     table.add_column("Steam ID", justify="right")
     table.add_column("Type")
