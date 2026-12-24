@@ -1,6 +1,11 @@
 # Use prek as a drop-in replacement for pre-commit: https://prek.j178.dev
+default_install_hook_types:
+  - commit-msg
+  - pre-commit
+
 default_language_version:
   python: python3.14
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
@@ -46,6 +51,13 @@ repos:
     rev: f9a43c7988c5e69c3889462b567eafc3524a8f23  # frozen: v1.5.0
     hooks:
       - id: ty
+
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: 33b50eb042bee26eac0ee96ad84aa9c1b4dccdd8  # frozen: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args: []  # allow scopes using [--scopes, "api,backend,cli,frontend"]
 
 update:
   cooldown_days: 7
