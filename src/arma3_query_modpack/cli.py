@@ -26,6 +26,7 @@ from rich.text import Text
 from .a3ulml import A3ulmlOmittedDlc, A3ulmlOmittedEntry, format_a3ulml
 from .dlc import resolve_dlc_name
 from .html_preset import format_html_preset
+from .modpack import CreatorDlc, Modpack
 from .steam import creator_dlc_url, workshop_url
 
 if TYPE_CHECKING:
@@ -408,14 +409,14 @@ async def _query_server(
         return None
 
 
-def _format_plain(rules: Arma3Rules) -> str:
+def _format_plain(modpack: Modpack) -> str:
     lines = []
-    for mod in rules.mods:
-        if mod.dlc:
-            name = resolve_dlc_name(mod.steam_id)
-            lines.append(f"{mod.steam_id:<10} (DLC) {name}")
+    for entry in modpack.entries:
+        if isinstance(entry, CreatorDlc):
+            name = resolve_dlc_name(entry.steam_id)
+            lines.append(f"{entry.steam_id:<10} (DLC) {name}")
         else:
-            lines.append(f"{mod.steam_id:<10} {mod.name}")
+            lines.append(f"{entry.steam_id:<10} {entry.name}")
     if not lines:
         return ""
     return "\n".join(lines) + "\n"
@@ -542,6 +543,7 @@ def main(
         return 1
 
     rules = query.rules
+    modpack = Modpack.from_rules(rules)
     _warn_undefined_steam_ids(rules)
     if rules.mods:
         logger.info("Server requires %d mod entries", len(rules.mods))
@@ -549,7 +551,7 @@ def main(
         logger.info("Server requires no mods")
 
     if output_format == "plain":
-        output = _format_plain(rules)
+        output = _format_plain(modpack)
         if output:
             print(output, end="", flush=True)
     elif output_format == "rich":
