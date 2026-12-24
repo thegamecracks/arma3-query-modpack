@@ -10,13 +10,14 @@ import math
 import sys
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol, Self
+from typing import TYPE_CHECKING, Protocol, Self, cast
 
 from dns.asyncresolver import Resolver
 from dns.resolver import NXDOMAIN, NoAnswer
 from little_a2s import Arma3Rules, AsyncA2S
 from rich import box
 from rich.console import Console
+from rich.logging import RichHandler
 from rich.style import Style
 from rich.syntax import Syntax
 from rich.table import Table
@@ -31,6 +32,8 @@ if TYPE_CHECKING:
     from types import TracebackType
 
     from little_a2s import ClientEventInfo, ClientEventRules
+    from rich.console import ConsoleRenderable
+    from rich.traceback import Traceback
 
 __all__ = ("main",)
 
@@ -41,6 +44,42 @@ _DEFAULT_TIMEOUT = 3.0
 _DEFAULT_QUERY_PORT = 2303
 _DNS_TIMEOUT = 3.0
 _RESOLVER = Resolver()
+
+
+class _RichLogHandler(RichHandler):
+    """Render log levels with colors and log messages with highlighting."""
+
+    def render_message(self, record: logging.LogRecord, message: str) -> Text:
+        """Style the level separately from the highlighted message body."""
+        prefix = f"{record.levelname:<8} > "
+        body = message.removeprefix(prefix)
+        message_text = Text(record.message)
+        suffix = body[len(record.message) :]
+        message_text = self.highlighter(message_text)
+        message_text.highlight_words(
+            cast("list[str]", self.KEYWORDS),
+            "logging.keyword",
+        )
+
+        rendered = Text()
+        rendered.append(
+            record.levelname.ljust(8),
+            style=f"logging.level.{record.levelname.lower()}",
+        )
+        rendered.append(" > ")
+        rendered.append_text(message_text)
+        rendered.append(suffix)
+        return rendered
+
+    def render(
+        self,
+        *,
+        record: logging.LogRecord,  # noqa: ARG002
+        traceback: Traceback | None,  # noqa: ARG002
+        message_renderable: ConsoleRenderable,
+    ) -> ConsoleRenderable:
+        """Avoid padding log lines to the console width."""
+        return message_renderable
 
 
 class _A2SClient(Protocol):
@@ -457,6 +496,28 @@ def _warn_undefined_steam_ids(rules: Arma3Rules) -> None:
             logger.warning("Mod '%s' has an undefined Steam ID (0)", mod.name)
 
 
+def _setup_logging(*, verbose: bool) -> None:
+    handler = _RichLogHandler(
+        console=Console(stderr=True, soft_wrap=True),
+        show_time=False,
+        show_level=False,
+        show_path=False,
+        markup=False,
+        rich_tracebacks=False,
+    )
+    handler.setFormatter(
+        logging.Formatter(
+            fmt="{levelname:<8} > {message}",
+            style="{",
+        ),
+    )
+    logging.basicConfig(
+        level=logging.DEBUG if verbose else logging.INFO,
+        handlers=[handler],
+        force=True,
+    )
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -466,12 +527,7 @@ def main(
     """Run the command line interface and return the exit code."""
     parser = _build_parser()
     args = parser.parse_args(argv)
-    logging.basicConfig(
-        level=logging.DEBUG if args.verbose else logging.INFO,
-        format="%(levelname)s: %(message)s",
-        stream=sys.stderr,
-        force=True,
-    )
+    _setup_logging(verbose=args.verbose)
 
     output_format = args.format or ("rich" if sys.stdout.isatty() else "plain")
 

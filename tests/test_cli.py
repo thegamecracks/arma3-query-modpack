@@ -198,10 +198,10 @@ def test_plain_output_for_arma_fixture(capsys: pytest.CaptureFixture[str]) -> No
     assert main(["arma.thegamecracks.xyz:2303"], client_factory=client_factory) == 0
     captured = capsys.readouterr()
     assert captured.out == EXPECTED_ARMA_OUTPUT
-    assert "INFO: Querying arma.thegamecracks.xyz:2303" in captured.err
-    assert "INFO: Server requires 29 mod entries" in captured.err
+    assert "INFO     > Querying arma.thegamecracks.xyz:2303" in captured.err
+    assert "INFO     > Server requires 29 mod entries" in captured.err
     assert "No port specified" not in captured.err
-    assert "DEBUG:" not in captured.err
+    assert "DEBUG     > " not in captured.err
 
 
 def test_plain_output_preserves_raw_mod_names(capsys: pytest.CaptureFixture[str]) -> None:
@@ -237,11 +237,11 @@ def test_plain_output_tolerates_undefined_steam_ids(
         "0          Unpublished Mod",
         "0          (DLC) unknown dlc",
     ]
-    warnings = [line for line in captured.err.splitlines() if line.startswith("WARNING:")]
+    warnings = [line for line in captured.err.splitlines() if line.startswith("WARNING  > ")]
     assert warnings == [
-        "WARNING: Mod 'Unpublished Mod' has an undefined Steam ID (0)",
-        "WARNING: Mod 'Unpublished Mod' has an undefined Steam ID (0)",
-        "WARNING: Mod '' has an undefined Steam ID (0)",
+        "WARNING  > Mod 'Unpublished Mod' has an undefined Steam ID (0)",
+        "WARNING  > Mod 'Unpublished Mod' has an undefined Steam ID (0)",
+        "WARNING  > Mod '' has an undefined Steam ID (0)",
     ]
 
 
@@ -266,7 +266,7 @@ def test_empty_server_emits_no_stdout(capsys: pytest.CaptureFixture[str]) -> Non
     assert main(["ia1.420thdelta.net:2303"], client_factory=client_factory) == 0
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert "INFO: Server requires no mods" in captured.err
+    assert "INFO     > Server requires no mods" in captured.err
 
 
 EXPECTED_ARMA_RICH_BODY = [
@@ -324,7 +324,7 @@ def test_rich_output_for_arma_fixture(
     assert lines[0].strip() == "Warriors Haven Framework Test"
     assert lines[1:-1] == EXPECTED_ARMA_RICH_BODY
     assert lines[-1].strip() == "26 mods, 3 DLCs, 29 total"
-    assert "INFO: Server requires 29 mod entries" in captured.err
+    assert "INFO     > Server requires 29 mod entries" in captured.err
 
 
 def test_rich_output_for_wh_fixture_preserves_mod_names(
@@ -365,7 +365,7 @@ def test_rich_output_for_empty_server_shows_empty_table(
     assert "Steam ID" in out
     assert "0 mods, 0 DLCs, 0 total" in out
     assert len([line for line in out.splitlines() if line.startswith("│")]) == 1
-    assert "INFO: Server requires no mods" in captured.err
+    assert "INFO     > Server requires no mods" in captured.err
 
 
 def test_rich_output_uses_singular_counts(
@@ -474,7 +474,7 @@ def test_rich_info_failure_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     captured = capsys.readouterr()
     assert captured.out == ""
     assert (
-        "ERROR: Failed to query arma.thegamecracks.xyz:2303: "
+        "ERROR    > Failed to query arma.thegamecracks.xyz:2303: "
         "ValueError: malformed info" in captured.err
     )
 
@@ -558,7 +558,7 @@ def test_bracket_ipv6_address_is_passed_to_factory(
     assert seen == [("::1", 2303)]
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert "INFO: Querying [::1]:2303" in captured.err
+    assert "INFO     > Querying [::1]:2303" in captured.err
 
 
 @pytest.mark.parametrize(
@@ -592,8 +592,8 @@ def test_host_only_address_defaults_to_2303(
         assert resolver.calls == []
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert "INFO: No port specified; assuming port 2303" in captured.err
-    assert f"INFO: Querying {display_address}" in captured.err
+    assert "INFO     > No port specified; assuming port 2303" in captured.err
+    assert f"INFO     > Querying {display_address}" in captured.err
 
 
 def test_ip_literal_skips_srv_lookup_with_debug_log(
@@ -608,8 +608,8 @@ def test_ip_literal_skips_srv_lookup_with_debug_log(
     assert main(["127.0.0.1", "-v"], client_factory=factory, resolver=resolver) == 0
     assert resolver.calls == []
     err = capsys.readouterr().err
-    assert "DEBUG: Skipping SRV lookup for IP address 127.0.0.1" in err
-    assert "INFO: No port specified; assuming port 2303" in err
+    assert "DEBUG    > Skipping SRV lookup for IP address 127.0.0.1" in err
+    assert "INFO     > No port specified; assuming port 2303" in err
 
 
 def test_explicit_port_skips_srv_lookup(
@@ -627,7 +627,7 @@ def test_explicit_port_skips_srv_lookup(
     )
     assert resolver.calls == []
     err = capsys.readouterr().err
-    assert "INFO: Querying arma.thegamecracks.xyz:2303" in err
+    assert "INFO     > Querying arma.thegamecracks.xyz:2303" in err
     assert "No port specified" not in err
 
 
@@ -650,11 +650,11 @@ def test_srv_record_resolves_query_port(
     captured = capsys.readouterr()
     assert captured.out == ""
     err = captured.err
-    assert "DEBUG: Resolving SRV record for _arma3._udp.example.com" in err
-    assert "INFO: Resolved SRV record, using query port 2305" in err
-    assert "DEBUG: Selected SRV target game.example.net:2305 (priority 10, weight 20)" in err
-    assert "INFO: Querying example.com:2305" in err
-    assert "DEBUG: Opening A2S query to game.example.net:2305 with timeout 3.0 seconds" in err
+    assert "DEBUG    > Resolving SRV record for _arma3._udp.example.com" in err
+    assert "INFO     > Resolved SRV record, using query port 2305" in err
+    assert "DEBUG    > Selected SRV target game.example.net:2305 (priority 10, weight 20)" in err
+    assert "INFO     > Querying example.com:2305" in err
+    assert "DEBUG    > Opening A2S query to game.example.net:2305 with timeout 3.0 seconds" in err
     assert "No port specified" not in err
 
 
@@ -680,8 +680,8 @@ def test_missing_srv_record_falls_back_to_2303(
     assert resolver.calls == [("_arma3._udp.example.com", "SRV", 3.0)]
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert "INFO: No port specified; assuming port 2303" in captured.err
-    assert "INFO: Querying example.com:2303" in captured.err
+    assert "INFO     > No port specified; assuming port 2303" in captured.err
+    assert "INFO     > Querying example.com:2303" in captured.err
 
 
 def test_srv_record_selection_uses_priority_and_weight(
@@ -782,9 +782,10 @@ def test_unusable_srv_record_exits_1(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert (
-        f"ERROR: Failed to resolve SRV record for example.com: {expected_message}" in captured.err
+        f"ERROR    > Failed to resolve SRV record for example.com: {expected_message}"
+        in captured.err
     )
-    assert "INFO: Querying" not in captured.err
+    assert "INFO     > Querying" not in captured.err
 
 
 def test_srv_resolution_failure_exits_1(
@@ -803,11 +804,11 @@ def test_srv_resolution_failure_exits_1(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert (
-        "ERROR: Failed to resolve SRV record for example.com: "
+        "ERROR    > Failed to resolve SRV record for example.com: "
         "TimeoutError: DNS timeout" in captured.err
     )
-    assert "DEBUG: SRV resolution failure details" in captured.err
-    assert "INFO: Querying" not in captured.err
+    assert "DEBUG    > SRV resolution failure details" in captured.err
+    assert "INFO     > Querying" not in captured.err
 
 
 def test_help_documents_defaults(capsys: pytest.CaptureFixture[str]) -> None:
@@ -859,7 +860,7 @@ def test_a3ulml_output_matches_complete_preset(
     )
     assert captured.out == expected
     assert "\x1b" not in captured.out
-    assert "INFO: Server requires 2 mod entries" in captured.err
+    assert "INFO     > Server requires 2 mod entries" in captured.err
 
 
 def test_a3ulml_sorts_mods_case_insensitively_by_raw_name(
@@ -927,7 +928,7 @@ def test_a3ulml_output_for_empty_server(
     )
     captured = capsys.readouterr()
     assert captured.out == '{\n    "mods": []\n}\n'
-    assert "INFO: Server requires no mods" in captured.err
+    assert "INFO     > Server requires no mods" in captured.err
 
 
 def test_a3ulml_omits_dlcs_and_logs_each(
@@ -951,10 +952,12 @@ def test_a3ulml_omits_dlcs_and_logs_each(
     captured = capsys.readouterr()
     data = json.loads(captured.out)
     assert [mod["path"] for mod in data["mods"]] == ["450814997"]
-    omitted = [line for line in captured.err.splitlines() if line.startswith("INFO: Omitted DLC")]
+    omitted = [
+        line for line in captured.err.splitlines() if line.startswith("INFO     > Omitted DLC")
+    ]
     assert omitted == [
-        "INFO: Omitted DLC 1681170 (Arma 3 Creator DLC: Western Sahara)",
-        "INFO: Omitted DLC 9999999 (unknown dlc)",
+        "INFO     > Omitted DLC 1681170 (Arma 3 Creator DLC: Western Sahara)",
+        "INFO     > Omitted DLC 9999999 (unknown dlc)",
     ]
 
 
@@ -984,18 +987,18 @@ def test_a3ulml_omits_mods_with_undefined_steam_ids_in_order(
     assert "0" not in [mod["path"] for mod in data["mods"]]
     omitted = [line for line in captured.err.splitlines() if "Omitted" in line]
     assert omitted == [
-        "INFO: Omitted DLC 1681170 (Arma 3 Creator DLC: Western Sahara)",
-        "WARNING: Omitted mod 'Unpublished Mod' with undefined Steam ID (0)",
-        "INFO: Omitted DLC 0 (unknown dlc)",
-        "WARNING: Omitted mod 'Unpublished Mod' with undefined Steam ID (0)",
+        "INFO     > Omitted DLC 1681170 (Arma 3 Creator DLC: Western Sahara)",
+        "WARNING  > Omitted mod 'Unpublished Mod' with undefined Steam ID (0)",
+        "INFO     > Omitted DLC 0 (unknown dlc)",
+        "WARNING  > Omitted mod 'Unpublished Mod' with undefined Steam ID (0)",
     ]
-    warnings = [line for line in captured.err.splitlines() if line.startswith("WARNING:")]
+    warnings = [line for line in captured.err.splitlines() if line.startswith("WARNING  > ")]
     assert warnings == [
-        "WARNING: Mod 'Unpublished Mod' has an undefined Steam ID (0)",
-        "WARNING: Mod '' has an undefined Steam ID (0)",
-        "WARNING: Mod 'Unpublished Mod' has an undefined Steam ID (0)",
-        "WARNING: Omitted mod 'Unpublished Mod' with undefined Steam ID (0)",
-        "WARNING: Omitted mod 'Unpublished Mod' with undefined Steam ID (0)",
+        "WARNING  > Mod 'Unpublished Mod' has an undefined Steam ID (0)",
+        "WARNING  > Mod '' has an undefined Steam ID (0)",
+        "WARNING  > Mod 'Unpublished Mod' has an undefined Steam ID (0)",
+        "WARNING  > Omitted mod 'Unpublished Mod' with undefined Steam ID (0)",
+        "WARNING  > Omitted mod 'Unpublished Mod' with undefined Steam ID (0)",
     ]
 
 
@@ -1100,7 +1103,7 @@ def test_html_output_matches_complete_preset(
     assert "\x1b" not in captured.out
     assert "\x1b]" not in captured.out
     assert '<div class="dlc-list">' not in captured.out
-    assert "INFO: Server requires 2 mod entries" in captured.err
+    assert "INFO     > Server requires 2 mod entries" in captured.err
 
 
 def test_html_output_escapes_mod_names(
@@ -1147,12 +1150,12 @@ def test_html_output_renders_undefined_workshop_ids_as_local_mods(
     )
     assert ET.fromstring(captured.out).tag == "html"  # noqa: S314
     assert "sharedfiles/filedetails/?id=0" not in captured.out
-    warnings = [line for line in captured.err.splitlines() if line.startswith("WARNING:")]
+    warnings = [line for line in captured.err.splitlines() if line.startswith("WARNING  > ")]
     assert warnings == [
-        "WARNING: Mod 'Unpublished Mod' has an undefined Steam ID (0)",
-        "WARNING: Mod '' has an undefined Steam ID (0)",
+        "WARNING  > Mod 'Unpublished Mod' has an undefined Steam ID (0)",
+        "WARNING  > Mod '' has an undefined Steam ID (0)",
     ]
-    assert "INFO: Omitted DLC 0 (unknown dlc)" in captured.err
+    assert "INFO     > Omitted DLC 0 (unknown dlc)" in captured.err
 
 
 def test_html_output_escapes_local_mod_names(
@@ -1194,7 +1197,7 @@ def test_html_output_for_empty_server(
     captured = capsys.readouterr()
     assert captured.out == EXPECTED_HTML_PREFIX + EXPECTED_HTML_SUFFIX
     assert '<div class="dlc-list">' not in captured.out
-    assert "INFO: Server requires no mods" in captured.err
+    assert "INFO     > Server requires no mods" in captured.err
 
 
 def test_html_output_omits_dlcs_and_logs_each(
@@ -1221,10 +1224,12 @@ def test_html_output_omits_dlcs_and_logs_each(
         + _expected_html_row("Community Base Addons v3.20.0", 450814997)
         + EXPECTED_HTML_SUFFIX
     )
-    omitted = [line for line in captured.err.splitlines() if line.startswith("INFO: Omitted DLC")]
+    omitted = [
+        line for line in captured.err.splitlines() if line.startswith("INFO     > Omitted DLC")
+    ]
     assert omitted == [
-        "INFO: Omitted DLC 1681170 (Arma 3 Creator DLC: Western Sahara)",
-        "INFO: Omitted DLC 9999999 (unknown dlc)",
+        "INFO     > Omitted DLC 1681170 (Arma 3 Creator DLC: Western Sahara)",
+        "INFO     > Omitted DLC 9999999 (unknown dlc)",
     ]
 
 
@@ -1292,7 +1297,7 @@ def test_factory_failure_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     captured = capsys.readouterr()
     assert captured.out == ""
     assert (
-        "ERROR: Failed to query arma.thegamecracks.xyz:2303: "
+        "ERROR    > Failed to query arma.thegamecracks.xyz:2303: "
         "OSError: network unreachable" in captured.err
     )
     assert "Traceback" not in captured.err
@@ -1308,7 +1313,7 @@ def test_rules_failure_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     captured = capsys.readouterr()
     assert captured.out == ""
     assert (
-        "ERROR: Failed to query arma.thegamecracks.xyz:2303: "
+        "ERROR    > Failed to query arma.thegamecracks.xyz:2303: "
         "ValueError: malformed rules" in captured.err
     )
 
@@ -1323,7 +1328,7 @@ def test_parse_failure_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["arma.thegamecracks.xyz:2303"], client_factory=factory) == 1
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert "ERROR: Failed to query arma.thegamecracks.xyz:2303:" in captured.err
+    assert "ERROR    > Failed to query arma.thegamecracks.xyz:2303:" in captured.err
 
 
 def test_timeout_failure_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
@@ -1341,8 +1346,31 @@ def test_timeout_failure_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     )
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert "ERROR: Failed to query arma.thegamecracks.xyz:2303:" in captured.err
+    assert "ERROR    > Failed to query arma.thegamecracks.xyz:2303:" in captured.err
     assert "TimeoutError" in captured.err
+
+
+def test_logging_colors_level_and_highlights_message(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Terminal logging colors the level and highlights messages without markup parsing."""
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
+    rules = rules_with_entries([(0, False, "[bold] Mod")])
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "plain"], client_factory=factory) == 0
+    err = capsys.readouterr().err
+    warning_line = next(line for line in err.splitlines() if "WARNING" in line)
+    level, separator, message = warning_line.partition(" > ")
+    assert separator == " > "
+    assert re.fullmatch(r"\x1b\[[0-9;]*mWARNING \x1b\[0m", level)
+    assert "\x1b[32m" in message
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", err)
+    assert "WARNING  > Mod '[bold] Mod' has an undefined Steam ID (0)" in plain
 
 
 def test_verbose_logs_debug_details(capsys: pytest.CaptureFixture[str]) -> None:
@@ -1355,8 +1383,8 @@ def test_verbose_logs_debug_details(capsys: pytest.CaptureFixture[str]) -> None:
     captured = capsys.readouterr()
     assert captured.out == ""
     assert (
-        "DEBUG: Opening A2S query to arma.thegamecracks.xyz:2303 "
+        "DEBUG    > Opening A2S query to arma.thegamecracks.xyz:2303 "
         "with timeout 3.0 seconds" in captured.err
     )
-    assert "DEBUG: Query failure details" in captured.err
+    assert "DEBUG    > Query failure details" in captured.err
     assert "Traceback (most recent call last)" in captured.err
