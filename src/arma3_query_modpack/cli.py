@@ -15,13 +15,18 @@ from typing import TYPE_CHECKING, Protocol, Self
 from dns.asyncresolver import Resolver
 from dns.resolver import NXDOMAIN, NoAnswer
 from little_a2s import Arma3Rules, AsyncA2S
+from rich import box
+from rich.console import Console
+from rich.table import Table
+from rich.text import Text
 
 from .dlc import resolve_dlc_name
+from .steam import creator_dlc_url, workshop_url
 
 if TYPE_CHECKING:
     from types import TracebackType
 
-    from little_a2s import ClientEventRules
+    from little_a2s import ClientEventInfo, ClientEventRules
 
 __all__ = ("main",)
 
@@ -43,6 +48,8 @@ class _A2SClient(Protocol):
         exc_val: BaseException | None,
         tb: TracebackType | None,
     ) -> None: ...
+
+    async def info(self) -> ClientEventInfo: ...
 
     async def rules(self) -> ClientEventRules: ...
 
@@ -76,6 +83,12 @@ class _Resolver(Protocol):
 
 class _ResolutionError(Exception):
     pass
+
+
+@dataclass(frozen=True, slots=True)
+class _ServerQuery:
+    info: ClientEventInfo | None
+    rules: Arma3Rules
 
 
 @dataclass(frozen=True, slots=True)
@@ -284,11 +297,13 @@ async def _resolve_address(
     return _ResolvedAddress(host=host, port=port)
 
 
-async def _query_rules(
+async def _query_server_data(
     address: _ResolvedAddress,
     timeout_seconds: float,
     client_factory: _ClientFactory,
-) -> Arma3Rules:
+    *,
+    include_info: bool,
+) -> _ServerQuery:
     logger.debug(
         "Opening A2S query to %s with timeout %s seconds",
         _format_address(address.host, address.port),
@@ -296,8 +311,9 @@ async def _query_rules(
     )
     async with asyncio.timeout(timeout_seconds):
         async with client_factory(address.host, address.port) as client:
+            info = await client.info() if include_info else None
             rules = await client.rules()
-    return Arma3Rules.from_rules(rules)
+    return _ServerQuery(info=info, rules=Arma3Rules.from_rules(rules))
 
 
 async def _query_server(
@@ -305,7 +321,9 @@ async def _query_server(
     timeout_seconds: float,
     client_factory: _ClientFactory,
     resolver: _Resolver,
-) -> Arma3Rules | None:
+    *,
+    include_info: bool,
+) -> _ServerQuery | None:
     try:
         resolved = await _resolve_address(address, resolver)
     except _ResolutionError as e:
@@ -331,7 +349,12 @@ async def _query_server(
     display = _format_address(address.host, resolved.port)
     logger.info("Querying %s", display)
     try:
-        return await _query_rules(resolved, timeout_seconds, client_factory)
+        return await _query_server_data(
+            resolved,
+            timeout_seconds,
+            client_factory,
+            include_info=include_info,
+        )
     except Exception as e:
         logger.log(
             logging.ERROR,
@@ -357,6 +380,39 @@ def _format_plain(rules: Arma3Rules) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _format_counts(rules: Arma3Rules) -> str:
+    total = len(rules.mods)
+    dlcs = sum(1 for mod in rules.mods if mod.dlc)
+    mods = total - dlcs
+    mod_label = "mod" if mods == 1 else "mods"
+    dlc_label = "DLC" if dlcs == 1 else "DLCs"
+    return f"{mods} {mod_label}, {dlcs} {dlc_label}, {total} total"
+
+
+def _format_rich(info: ClientEventInfo, rules: Arma3Rules) -> Table:
+    table = Table(title=Text(info.name), caption=_format_counts(rules), box=box.ROUNDED)
+    table.add_column("#", justify="right")
+    table.add_column("Steam ID", justify="right")
+    table.add_column("Type")
+    table.add_column("Name")
+    for index, mod in enumerate(rules.mods, start=1):
+        if mod.dlc:
+            mod_type = "DLC"
+            name = resolve_dlc_name(mod.steam_id)
+            url = creator_dlc_url(mod.steam_id)
+        else:
+            mod_type = "Mod"
+            name = mod.name
+            url = workshop_url(mod.steam_id)
+        table.add_row(
+            str(index),
+            str(mod.steam_id),
+            mod_type,
+            Text(name, style=f"link {url}"),
+        )
+    return table
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -373,20 +429,33 @@ def main(
         force=True,
     )
 
-    if args.format != "plain":
+    if args.format not in ("plain", "rich"):
         logger.error("Output format %r is not implemented yet", args.format)
         return 1
 
-    rules = asyncio.run(
-        _query_server(args.address, args.timeout, client_factory, resolver),
+    query = asyncio.run(
+        _query_server(
+            args.address,
+            args.timeout,
+            client_factory,
+            resolver,
+            include_info=args.format == "rich",
+        ),
     )
-    if rules is None:
+    if query is None:
         return 1
 
-    output = _format_plain(rules)
-    if output:
+    rules = query.rules
+    if rules.mods:
         logger.info("Server requires %d mod entries", len(rules.mods))
-        sys.stdout.write(output)
     else:
         logger.info("Server requires no mods")
+
+    if args.format == "plain":
+        output = _format_plain(rules)
+        if output:
+            sys.stdout.write(output)
+    else:
+        assert query.info is not None
+        Console().print(_format_rich(query.info, rules))
     return 0

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
@@ -83,6 +84,26 @@ def rules_with_dlc_id(slug: str, steam_id: int) -> ClientEventRules:
     total = len(chunks)
     return ClientEventRules(
         rules={bytes((index, total)): chunk for index, chunk in enumerate(chunks, start=1)},
+    )
+
+
+def rules_with_entries(entries: Sequence[tuple[int, bool, str]]) -> ClientEventRules:
+    """Build rules containing the given (steam_id, is_dlc, name) mod entries."""
+    payload = bytearray(b"\x03\x00\x00\x00\x00\x00")
+    payload.append(len(entries))
+    for steam_id, dlc, name in entries:
+        payload.extend((0).to_bytes(4, "little"))
+        id_length = max(1, (steam_id.bit_length() + 7) // 8)
+        payload.append(id_length | (0x10 if dlc else 0))
+        payload.extend(steam_id.to_bytes(id_length, "little"))
+        encoded_name = name.encode()
+        payload.append(len(encoded_name))
+        payload.extend(encoded_name)
+    payload.append(0)
+    chunks = [payload[i : i + 125] for i in range(0, len(payload), 125)]
+    total = len(chunks)
+    return ClientEventRules(
+        rules={bytes((index, total)): bytes(chunk) for index, chunk in enumerate(chunks, start=1)},
     )
 
 

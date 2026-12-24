@@ -1,14 +1,21 @@
 """CLI-seam tests for arma3-query-modpack."""
 
 import asyncio
+import re
+import sys
 from dataclasses import dataclass
 
 import pytest
 from dns.resolver import NXDOMAIN, NoAnswer
-from little_a2s import ClientEventRules
+from little_a2s import ClientEventInfo, ClientEventRules
 
 from arma3_query_modpack.cli import main
-from tests.fixtures.a2s_stubs import StubA2S, client_factory, rules_with_dlc_id
+from tests.fixtures.a2s_stubs import (
+    StubA2S,
+    client_factory,
+    rules_with_dlc_id,
+    rules_with_entries,
+)
 
 EXPECTED_ARMA_OUTPUT = (
     "2647830    (DLC) Arma 3 Creator DLC: Expeditionary Forces\n"
@@ -46,6 +53,11 @@ EXPECTED_ARMA_OUTPUT = (
 class _FailingClient(StubA2S):
     async def rules(self) -> ClientEventRules:
         raise ValueError("malformed rules")  # noqa: TRY003
+
+
+class _FailingInfoClient(StubA2S):
+    async def info(self) -> ClientEventInfo:
+        raise ValueError("malformed info")  # noqa: TRY003
 
 
 class _SlowClient(StubA2S):
@@ -109,6 +121,180 @@ def test_empty_server_emits_no_stdout(capsys: pytest.CaptureFixture[str]) -> Non
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "INFO: Server requires no mods" in captured.err
+
+
+EXPECTED_ARMA_RICH_BODY = [
+    "╭────┬────────────┬──────┬────────────────────────────────────────────╮",
+    "│  # │   Steam ID │ Type │ Name                                       │",
+    "├────┼────────────┼──────┼────────────────────────────────────────────┤",
+    "│  1 │    2647830 │ DLC  │ Arma 3 Creator DLC: Expeditionary Forces   │",
+    "│  2 │    2647760 │ DLC  │ Arma 3 Creator DLC: Reaction Forces        │",
+    "│  3 │    1681170 │ DLC  │ Arma 3 Creator DLC: Western Sahara         │",
+    "│  4 │ 2794721649 │ Mod  │ Advanced Vault System                      │",
+    "│  5 │ 2198339170 │ Mod  │ Alternative Running                        │",
+    "│  6 │ 3085697583 │ Mod  │ Automatic Warning Suppressor               │",
+    "│  7 │ 2791403093 │ Mod  │ Better Inventory                           │",
+    "│  8 │  450814997 │ Mod  │ Community Base Addons v3.20.0              │",
+    "│  9 │  837729515 │ Mod  │ @ch_view_distance                          │",
+    "│ 10 │ 2993442344 │ Mod  │ Dying and Hit Reactions                    │",
+    "│ 11 │ 3435581126 │ Mod  │ @drongos_grenade_tweaks                    │",
+    "│ 12 │ 3346427969 │ Mod  │ Hide Among The Grass                       │",
+    "│ 13 │ 3333302397 │ Mod  │ JCA - Infantry Arsenal                     │",
+    "│ 14 │ 3473383676 │ Mod  │ JCA - Infantry Equipment                   │",
+    "│ 15 │ 3407948300 │ Mod  │ JSRS Soundmod 2025 - v4.3.0.5              │",
+    "│ 16 │ 2969350304 │ Mod  │ @ladder_tweak_remastered                   │",
+    "│ 17 │ 3289651152 │ Mod  │ MTK - Faster Pistol Swap                   │",
+    "│ 18 │ 3525204764 │ Mod  │ PDB                                        │",
+    "│ 19 │ 2806487814 │ Mod  │ WebKnights Footsteps                       │",
+    "│ 20 │ 2129532219 │ Mod  │ SFX Project: Remastered                    │",
+    "│ 21 │ 1867660876 │ Mod  │ Pylon Manager V5                           │",
+    "│ 22 │ 3450227250 │ Mod  │ @reload_while_aiming                       │",
+    "│ 23 │  770418577 │ Mod  │ @splendid_smoke                            │",
+    "│ 24 │  708931058 │ Mod  │ @ssd_death_screams_21                      │",
+    "│ 25 │ 1808723766 │ Mod  │ Swim Faster                                │",
+    "│ 26 │  441854566 │ Mod  │ CSAT Modification Project 1.8.5            │",
+    "│ 27 │  826105694 │ Mod  │ @the_csat_modification_project_replacement │",
+    "│ 28 │ 3608865966 │ Mod  │ Warriors Haven Backpacks                   │",
+    "│ 29 │ 3132949782 │ Mod  │ WBK Simple Blood                           │",
+    "╰────┴────────────┴──────┴────────────────────────────────────────────╯",
+]
+
+
+def test_rich_output_for_arma_fixture(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The rich formatter renders a titled table and count footer in server order."""
+    monkeypatch.setenv("COLUMNS", "120")
+    assert (
+        main(
+            ["arma.thegamecracks.xyz:2303", "-f", "rich"],
+            client_factory=client_factory,
+        )
+        == 0
+    )
+    captured = capsys.readouterr()
+    lines = captured.out.splitlines()
+    assert lines[0].strip() == "Warriors Haven Framework Test"
+    assert lines[1:-1] == EXPECTED_ARMA_RICH_BODY
+    assert lines[-1].strip() == "26 mods, 3 DLCs, 29 total"
+    assert "INFO: Server requires 29 mod entries" in captured.err
+
+
+def test_rich_output_for_wh_fixture_preserves_mod_names(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The rich formatter keeps raw mod names and reports zero DLCs."""
+    monkeypatch.setenv("COLUMNS", "120")
+    assert (
+        main(
+            ["wh.thegamecracks.xyz:2307", "-f", "rich"],
+            client_factory=client_factory,
+        )
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert "Warriors Haven Invade & Annex | discord.gg/9uNHvhvJVB" in out
+    assert "│  3 │ 3494251315 │ Mod  │ @Alex Mini Mod_Signed" in out
+    assert "56 mods, 0 DLCs, 56 total" in out
+    assert len([line for line in out.splitlines() if line.startswith("│")]) == 57
+
+
+def test_rich_output_for_empty_server_shows_empty_table(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The rich formatter still shows its title, headers, and zero counts."""
+    assert (
+        main(
+            ["ia1.420thdelta.net:2303", "-f", "rich"],
+            client_factory=client_factory,
+        )
+        == 0
+    )
+    captured = capsys.readouterr()
+    out = captured.out
+    assert "420th Delta Invade & Annex |" in out
+    assert "New Players Welcome!" in out
+    assert "Steam ID" in out
+    assert "0 mods, 0 DLCs, 0 total" in out
+    assert len([line for line in out.splitlines() if line.startswith("│")]) == 1
+    assert "INFO: Server requires no mods" in captured.err
+
+
+def test_rich_output_uses_singular_counts(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """One Mod and one Creator DLC use singular footer labels."""
+    rules = rules_with_entries(
+        [
+            (450814997, False, "Community Base Addons v3.20.0"),
+            (1681170, True, ""),
+        ],
+    )
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "rich"], client_factory=factory) == 0
+    out = capsys.readouterr().out
+    assert "1 mod, 1 DLC, 2 total" in out
+    assert "Arma 3 Creator DLC: Western Sahara" in out
+
+
+def test_rich_output_links_mods_and_dlcs(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Rich masks Workshop and Creator DLC links behind their display names."""
+    monkeypatch.setenv("COLUMNS", "120")
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    assert (
+        main(
+            ["arma.thegamecracks.xyz:2303", "-f", "rich"],
+            client_factory=client_factory,
+        )
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert (
+        re.search(
+            r"\x1b\]8;[^;]*;https://store\.steampowered\.com/app/2647830\x1b\\.*?"
+            r"Arma 3 Creator DLC: Expeditionary Forces",
+            out,
+        )
+        is not None
+    )
+    assert (
+        re.search(
+            r"\x1b\]8;[^;]*;https://steamcommunity\.com/sharedfiles/"
+            r"filedetails/\?id=2794721649\x1b\\.*?Advanced Vault System",
+            out,
+        )
+        is not None
+    )
+
+
+def test_rich_info_failure_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    """A server info failure while requesting rich output logs and exits 1."""
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return _FailingInfoClient("arma")
+
+    assert (
+        main(
+            ["arma.thegamecracks.xyz:2303", "-f", "rich"],
+            client_factory=factory,
+        )
+        == 1
+    )
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert (
+        "ERROR: Failed to query arma.thegamecracks.xyz:2303: "
+        "ValueError: malformed info" in captured.err
+    )
 
 
 @pytest.mark.parametrize(
@@ -455,7 +641,7 @@ def test_help_documents_defaults(capsys: pytest.CaptureFixture[str]) -> None:
     assert "default: 3.0" in out
 
 
-@pytest.mark.parametrize("fmt", ["rich", "html", "a3ulml"])
+@pytest.mark.parametrize("fmt", ["html", "a3ulml"])
 def test_unimplemented_format_fails(
     fmt: str,
     capsys: pytest.CaptureFixture[str],
