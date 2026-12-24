@@ -281,7 +281,7 @@ def _is_ip_address(host: str) -> bool:
 
 
 def _assume_default_port(host: str) -> _ResolvedAddress:
-    logger.info("No port specified; assuming port %d", _DEFAULT_QUERY_PORT)
+    logger.info("No port specified, assuming port %d", _DEFAULT_QUERY_PORT)
     return _ResolvedAddress(host=host, port=_DEFAULT_QUERY_PORT)
 
 

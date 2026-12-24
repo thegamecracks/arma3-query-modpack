@@ -592,7 +592,7 @@ def test_host_only_address_defaults_to_2303(
         assert resolver.calls == []
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert "INFO     > No port specified; assuming port 2303" in captured.err
+    assert "INFO     > No port specified, assuming port 2303" in captured.err
     assert f"INFO     > Querying {display_address}" in captured.err
 
 
@@ -609,7 +609,7 @@ def test_ip_literal_skips_srv_lookup_with_debug_log(
     assert resolver.calls == []
     err = capsys.readouterr().err
     assert "DEBUG    > Skipping SRV lookup for IP address 127.0.0.1" in err
-    assert "INFO     > No port specified; assuming port 2303" in err
+    assert "INFO     > No port specified, assuming port 2303" in err
 
 
 def test_explicit_port_skips_srv_lookup(
@@ -680,7 +680,7 @@ def test_missing_srv_record_falls_back_to_2303(
     assert resolver.calls == [("_arma3._udp.example.com", "SRV", 3.0)]
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert "INFO     > No port specified; assuming port 2303" in captured.err
+    assert "INFO     > No port specified, assuming port 2303" in captured.err
     assert "INFO     > Querying example.com:2303" in captured.err
 
 
