@@ -24,6 +24,7 @@ from rich.table import Table
 from rich.text import Text
 
 from .a3ulml import A3ulmlPreset, format_a3ulml
+from .address import DEFAULT_QUERY_PORT, Address, AddressError, ResolvedAddress
 from .dlc import resolve_dlc_name
 from .html_preset import HtmlPreset, format_html_preset
 from .modpack import CreatorDlc, Modpack
@@ -43,7 +44,6 @@ logger = logging.getLogger(__name__)
 
 _FORMATS = ("plain", "rich", "html", "a3ulml")
 _DEFAULT_TIMEOUT = 3.0
-_DEFAULT_QUERY_PORT = 2303
 _DNS_TIMEOUT = 3.0
 _RESOLVER = Resolver()
 
@@ -136,95 +136,11 @@ class _ServerQuery:
     rules: Arma3Rules
 
 
-@dataclass(frozen=True, slots=True)
-class _Address:
-    host: str
-    port: int | None
-
-
-@dataclass(frozen=True, slots=True)
-class _ResolvedAddress:
-    host: str
-    port: int
-
-
-def _parse_port(port_text: str) -> int:
-    if not port_text.isascii() or not port_text.isdigit():
-        msg = f"invalid port {port_text!r}; expected an integer from 1 to 65535"
-        raise argparse.ArgumentTypeError(msg)
-
-    port = int(port_text)
-    if not 1 <= port <= 65535:
-        msg = f"invalid port {port!r}; expected an integer from 1 to 65535"
-        raise argparse.ArgumentTypeError(msg)
-    return port
-
-
-def _invalid_address(value: str) -> argparse.ArgumentTypeError:
-    return argparse.ArgumentTypeError(
-        f"invalid address {value!r}; expected HOST[:PORT] or [IPv6][:PORT]",
-    )
-
-
-def _parse_bracketed_address(value: str) -> _Address:
-    host, sep, rest = value[1:].partition("]")
-    if not sep or not host:
-        raise _invalid_address(value)
+def _parse_address(value: str) -> Address:
     try:
-        address = ipaddress.ip_address(host)
-    except ValueError as e:
-        msg = f"invalid IPv6 address in {value!r}"
-        raise argparse.ArgumentTypeError(msg) from e
-    if address.version != 6:
-        msg = f"bracketed host must be an IPv6 address in {value!r}"
-        raise argparse.ArgumentTypeError(msg)
-    host = str(address)
-    if not rest:
-        return _Address(host=host, port=None)
-    if not rest.startswith(":") or not rest[1:]:
-        raise _invalid_address(value)
-    return _Address(host=host, port=_parse_port(rest[1:]))
-
-
-def _parse_unbracketed_address(value: str) -> _Address:
-    try:
-        address = ipaddress.ip_address(value)
-    except ValueError:
-        pass
-    else:
-        return _Address(host=str(address), port=None)
-
-    host, sep, port_text = value.rpartition(":")
-    if not sep:
-        if not value:
-            raise _invalid_address(value)
-        return _Address(host=value, port=None)
-    if not host or not port_text:
-        raise _invalid_address(value)
-    if ":" in host:
-        msg = f"IPv6 addresses must use [HOST]:PORT syntax in {value!r}"
-        raise argparse.ArgumentTypeError(msg)
-    return _Address(host=host, port=_parse_port(port_text))
-
-
-def _parse_address(value: str) -> _Address:
-    if value.startswith("["):
-        return _parse_bracketed_address(value)
-    return _parse_unbracketed_address(value)
-
-
-def _format_host(host: str) -> str:
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        return host
-    if address.version == 6:
-        return f"[{host}]"
-    return host
-
-
-def _format_address(host: str, port: int) -> str:
-    return f"{_format_host(host)}:{port}"
+        return Address.parse(value)
+    except AddressError as e:
+        raise argparse.ArgumentTypeError(str(e)) from e
 
 
 def _parse_timeout(value: str) -> float:
@@ -280,9 +196,9 @@ def _is_ip_address(host: str) -> bool:
     return True
 
 
-def _assume_default_port(host: str) -> _ResolvedAddress:
-    logger.info("No port specified, assuming port %d", _DEFAULT_QUERY_PORT)
-    return _ResolvedAddress(host=host, port=_DEFAULT_QUERY_PORT)
+def _assume_default_port(host: str) -> ResolvedAddress:
+    logger.info("No port specified, assuming port %d", DEFAULT_QUERY_PORT)
+    return ResolvedAddress(host=host, port=DEFAULT_QUERY_PORT)
 
 
 def _select_srv_record(records: Sequence[_SrvRecord]) -> _SrvRecord:
@@ -307,11 +223,11 @@ def _select_srv_record(records: Sequence[_SrvRecord]) -> _SrvRecord:
 
 
 async def _resolve_address(
-    address: _Address,
+    address: Address,
     resolver: _Resolver,
-) -> _ResolvedAddress:
+) -> ResolvedAddress:
     if address.port is not None:
-        return _ResolvedAddress(host=address.host, port=address.port)
+        return ResolvedAddress(host=address.host, port=address.port)
     if _is_ip_address(address.host):
         logger.debug("Skipping SRV lookup for IP address %s", address.host)
         return _assume_default_port(address.host)
@@ -337,11 +253,11 @@ async def _resolve_address(
         record.priority,
         record.weight,
     )
-    return _ResolvedAddress(host=host, port=port)
+    return ResolvedAddress(host=host, port=port)
 
 
 async def _query_server_data(
-    address: _ResolvedAddress,
+    address: ResolvedAddress,
     timeout_seconds: float,
     client_factory: _ClientFactory,
     *,
@@ -349,7 +265,7 @@ async def _query_server_data(
 ) -> _ServerQuery:
     logger.debug(
         "Opening A2S query to %s with timeout %s seconds",
-        _format_address(address.host, address.port),
+        address,
         timeout_seconds,
     )
     async with asyncio.timeout(timeout_seconds):
@@ -360,7 +276,7 @@ async def _query_server_data(
 
 
 async def _query_server(
-    address: _Address,
+    address: Address,
     timeout_seconds: float,
     client_factory: _ClientFactory,
     resolver: _Resolver,
@@ -373,7 +289,7 @@ async def _query_server(
         logger.log(
             logging.ERROR,
             "Failed to resolve SRV record for %s: %s",
-            _format_host(address.host),
+            address,
             e,
         )
         logger.debug("SRV resolution failure details", exc_info=True)
@@ -382,14 +298,14 @@ async def _query_server(
         logger.log(
             logging.ERROR,
             "Failed to resolve SRV record for %s: %s: %s",
-            _format_host(address.host),
+            address,
             type(e).__name__,
             e,
         )
         logger.debug("SRV resolution failure details", exc_info=True)
         return None
 
-    display = _format_address(address.host, resolved.port)
+    display = str(Address(host=address.host, port=resolved.port))
     logger.info("Querying %s", display)
     try:
         return await _query_server_data(
