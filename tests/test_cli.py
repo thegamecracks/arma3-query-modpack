@@ -4,6 +4,8 @@ import asyncio
 import re
 import sys
 from dataclasses import dataclass
+from pathlib import Path
+from xml.etree import ElementTree as ET
 
 import pytest
 from dns.resolver import NXDOMAIN, NoAnswer
@@ -50,105 +52,9 @@ EXPECTED_ARMA_OUTPUT = (
 )
 
 
-EXPECTED_HTML_PREFIX = (
-    """<?xml version="1.0" encoding="utf-8"?>
-<html>
-  <!--Created by arma3-query-modpack: https://github.com/thegamecracks/arma3-query-modpack-->
-  <head>
-    <meta name="arma:Type" content="list" />
-    <meta name="generator" content="Arma 3 Launcher - https://arma3.com" />
-    <title>Arma 3</title>
-    <link href="https://fonts.googleapis.com/css?family=Roboto" rel="stylesheet" type="text/css" />
-    <style>
-body {
-	margin: 0;
-	padding: 0;
-	color: #fff;
-	background: #000;
-}
-
-body, th, td {
-	font: 95%/1.3 Roboto, Segoe UI, Tahoma, Arial, Helvetica, sans-serif;
-}
-
-td {
-    padding: 3px 30px 3px 0;
-}
-
-h1 {
-    padding: 20px 20px 0 20px;
-    color: white;
-    font-weight: 200;
-    font-family: segoe ui;
-    font-size: 3em;
-    margin: 0;
-}
-
-em {
-    font-variant: italic;
-    color:silver;
-}
-
-.before-list {
-    padding: 5px 20px 10px 20px;
-}
-
-.mod-list {
-    background: #222222;
-    padding: 20px;
-}
-
-.dlc-list {
-    background: #222222;
-    padding: 20px;
-}
-
-.footer {
-    padding: 20px;
-    color:gray;
-}
-
-.whups {
-    color:gray;
-}
-
-a {
-    color: #D18F21;
-    text-decoration: underline;
-}
-
-a:hover {
-    color:#F1AF41;
-    text-decoration: none;
-}
-
-.from-steam {
-    color: #449EBD;
-}
-.from-local {
-    color: gray;
-}
-
-</style>
-  </head>
-  <body>
-    <h1>Arma 3 Mods</h1>
-    <p class="before-list">
-      <em>To import this preset, drag this file onto the Launcher window. Or click the MODS tab, """
-    """then PRESET in the top right, then IMPORT at the bottom, and finally select this file.</em>
-    </p>
-    <div class="mod-list">
-      <table>
-"""
-)
-
-EXPECTED_HTML_SUFFIX = """      </table>
-    </div>
-    <div class="footer">
-      <span>Created by arma3-query-modpack by thegamecracks.</span>
-    </div>
-  </body>
-</html>"""
+_HTML_FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures" / "html"
+EXPECTED_HTML_PREFIX = (_HTML_FIXTURES_DIR / "prefix.html").read_text(encoding="utf-8")
+EXPECTED_HTML_SUFFIX = (_HTML_FIXTURES_DIR / "suffix.html").read_text(encoding="utf-8")
 
 
 def _expected_html_row(name: str, steam_id: int) -> str:
@@ -849,9 +755,9 @@ def test_html_output_matches_complete_preset(
         + _expected_html_row("Community Base Addons v3.20.0", 450814997)
         + _expected_html_row("Pylon Manager V5", 1867660876)
         + EXPECTED_HTML_SUFFIX
-        + "\n"
     )
     assert captured.out == expected
+    assert ET.fromstring(captured.out).tag == "html"  # noqa: S314
     assert "\x1b" not in captured.out
     assert "\x1b]" not in captured.out
     assert '<div class="dlc-list">' not in captured.out
@@ -889,7 +795,7 @@ def test_html_output_for_empty_server(
         == 0
     )
     captured = capsys.readouterr()
-    assert captured.out == EXPECTED_HTML_PREFIX + EXPECTED_HTML_SUFFIX + "\n"
+    assert captured.out == EXPECTED_HTML_PREFIX + EXPECTED_HTML_SUFFIX
     assert '<div class="dlc-list">' not in captured.out
     assert "INFO: Server requires no mods" in captured.err
 
@@ -917,7 +823,6 @@ def test_html_output_omits_dlcs_and_logs_each(
         EXPECTED_HTML_PREFIX
         + _expected_html_row("Community Base Addons v3.20.0", 450814997)
         + EXPECTED_HTML_SUFFIX
-        + "\n"
     )
     omitted = [line for line in captured.err.splitlines() if line.startswith("INFO: Omitted DLC")]
     assert omitted == [
