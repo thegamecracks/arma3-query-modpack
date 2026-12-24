@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import TracebackType
 from typing import Any, Self
 
 from little_a2s import (
@@ -69,17 +70,39 @@ def load_rules(slug: str) -> ClientEventRules:
     return ClientEventRules.from_reader(Reader(data))
 
 
+def rules_with_dlc_id(slug: str, steam_id: int) -> ClientEventRules:
+    """Return fixture rules with one DLC Steam ID substituted."""
+    base = load_rules(slug)
+    payload = b"".join(base.rules.values())
+    old_id = (1681170).to_bytes(3, "little")
+    if payload.count(old_id) != 1:
+        msg = f"expected exactly one 3-byte DLC ID in {slug!r} fixture"
+        raise LookupError(msg)
+    payload = payload.replace(old_id, steam_id.to_bytes(3, "little"))
+    chunks = [payload[i : i + 125] for i in range(0, len(payload), 125)]
+    total = len(chunks)
+    return ClientEventRules(
+        rules={bytes((index, total)): chunk for index, chunk in enumerate(chunks, start=1)},
+    )
+
+
 class StubA2S:
     """An offline AsyncA2S stand-in returning canned fixture responses."""
 
-    def __init__(self, slug: str) -> None:
+    def __init__(self, slug: str, *, rules: ClientEventRules | None = None) -> None:
         """Create a stub backed by the fixture for the given slug."""
         self.slug = slug
+        self._rules = rules
 
     async def __aenter__(self) -> Self:
         return self
 
-    async def __aexit__(self, *_args: object) -> None:
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         return None
 
     async def info(self) -> ClientEventInfo:
@@ -88,6 +111,8 @@ class StubA2S:
 
     async def rules(self) -> ClientEventRules:
         """Return the fixture's A2S_RULES response."""
+        if self._rules is not None:
+            return self._rules
         return load_rules(self.slug)
 
 
