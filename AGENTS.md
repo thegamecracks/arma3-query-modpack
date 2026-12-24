@@ -19,5 +19,5 @@ Use the terms in `GLOSSARY.md` when naming concepts in code, tests, and docs.
 ## Workflow
 
 When finishing any change, stage new files before running pre-commit hooks, then
-run `prek run -q --all-files`. When finishing a Python change, also run
-`uv run pytest -q --tb=short`.
+run `prek run -q --all-files`. If hooks modify files, stage them and run it
+again. When finishing a Python change, also run `uv run pytest -q --tb=short`.
