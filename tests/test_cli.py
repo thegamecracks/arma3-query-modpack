@@ -59,6 +59,7 @@ def test_plain_output_for_arma_fixture(capsys: pytest.CaptureFixture[str]) -> No
     assert captured.out == EXPECTED_ARMA_OUTPUT
     assert "INFO: Querying arma.thegamecracks.xyz:2303" in captured.err
     assert "INFO: Server requires 29 mod entries" in captured.err
+    assert "No port specified" not in captured.err
     assert "DEBUG:" not in captured.err
 
 
@@ -111,11 +112,13 @@ def test_creator_dlc_names(
     "argv",
     [
         [],
-        ["example.com"],
-        ["::1"],
-        ["[::1]"],
+        [""],
+        ["[]"],
+        ["[::1]abc"],
+        ["[::1]:"],
         ["[not-ipv6]:2303"],
         ["[127.0.0.1]:2303"],
+        ["example.com:"],
         ["example.com:0"],
         ["example.com:65536"],
         ["example.com:abc"],
@@ -154,15 +157,50 @@ def test_bracket_ipv6_address_is_passed_to_factory(
 
     assert main(["[::1]:2303"], client_factory=factory) == 0
     assert seen == [("::1", 2303)]
-    assert capsys.readouterr().out == ""
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "INFO: Querying [::1]:2303" in captured.err
+
+
+@pytest.mark.parametrize(
+    ("value", "expected_host", "display_address"),
+    [
+        ("127.0.0.1", "127.0.0.1", "127.0.0.1:2303"),
+        ("::1", "::1", "[::1]:2303"),
+        ("[::1]", "::1", "[::1]:2303"),
+        ("example.com", "example.com", "example.com:2303"),
+    ],
+)
+def test_host_only_address_defaults_to_2303(
+    value: str,
+    expected_host: str,
+    display_address: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Host-only addresses default to query port 2303 and log the assumption."""
+    seen: list[tuple[str, int]] = []
+
+    def factory(host: str, port: int) -> StubA2S:
+        seen.append((host, port))
+        return StubA2S("ia1")
+
+    assert main([value], client_factory=factory) == 0
+    assert seen == [(expected_host, 2303)]
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "INFO: No port specified; assuming port 2303" in captured.err
+    assert f"INFO: Querying {display_address}" in captured.err
 
 
 def test_help_documents_defaults(capsys: pytest.CaptureFixture[str]) -> None:
-    """Help output documents the default plain format and timeout."""
+    """Help output documents the address form, default format, and timeout."""
     with pytest.raises(SystemExit) as exc_info:
         main(["--help"])
     assert exc_info.value.code == 0
     out = capsys.readouterr().out
+    assert "HOST[:PORT]" in out
+    assert "default port for host-only addresses:" in out
+    assert "2303" in out
     assert "default: plain" in out
     assert "default: 3.0" in out
 
