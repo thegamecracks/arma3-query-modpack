@@ -26,20 +26,40 @@ class A3ulmlPresetModel(BaseModel):
 
 
 @dataclass(frozen=True, slots=True)
+class A3ulmlOmittedDlc:
+    """A Creator DLC omitted from an Arma 3 Unix Launcher preset."""
+
+    steam_id: int
+
+
+@dataclass(frozen=True, slots=True)
+class A3ulmlOmittedMod:
+    """A Mod with an undefined Steam ID omitted from a preset."""
+
+    name: str
+
+
+type A3ulmlOmittedEntry = A3ulmlOmittedDlc | A3ulmlOmittedMod
+
+
+@dataclass(frozen=True, slots=True)
 class A3ulmlPreset:
-    """Serialized Arma 3 Unix Launcher preset and omitted Creator DLC IDs."""
+    """Serialized Arma 3 Unix Launcher preset and omitted entries in server order."""
 
     content: str
-    omitted_dlcs: tuple[int, ...]
+    omitted: tuple[A3ulmlOmittedEntry, ...]
 
 
 def format_a3ulml(rules: Arma3Rules) -> A3ulmlPreset:
     """Render an Arma 3 Unix Launcher preset for the given server rules."""
     mods: list[A3ulmlMod] = []
-    omitted_dlcs: list[int] = []
+    omitted: list[A3ulmlOmittedEntry] = []
     for mod in rules.mods:
         if mod.dlc:
-            omitted_dlcs.append(mod.steam_id)
+            omitted.append(A3ulmlOmittedDlc(steam_id=mod.steam_id))
+            continue
+        if mod.steam_id == 0:
+            omitted.append(A3ulmlOmittedMod(name=mod.name))
             continue
         mods.append(
             A3ulmlMod(
@@ -50,4 +70,4 @@ def format_a3ulml(rules: Arma3Rules) -> A3ulmlPreset:
         )
     mods.sort(key=lambda mod: mod.name.casefold())
     content = A3ulmlPresetModel(mods=mods).model_dump_json(indent=4)
-    return A3ulmlPreset(content=content, omitted_dlcs=tuple(omitted_dlcs))
+    return A3ulmlPreset(content=content, omitted=tuple(omitted))

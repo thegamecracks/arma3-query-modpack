@@ -22,7 +22,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
-from .a3ulml import format_a3ulml
+from .a3ulml import A3ulmlOmittedDlc, A3ulmlOmittedEntry, format_a3ulml
 from .dlc import resolve_dlc_name
 from .html_preset import format_html_preset
 from .steam import creator_dlc_url, workshop_url
@@ -424,18 +424,37 @@ def _format_rich(info: ClientEventInfo, rules: Arma3Rules) -> Table:
     return table
 
 
-def _emit_preset(content: str, syntax: str, omitted_dlcs: tuple[int, ...]) -> None:
+def _emit_preset(content: str, syntax: str) -> None:
     if sys.stdout.isatty():
         Console().print(Syntax(content, syntax))
         sys.stdout.flush()
     else:
         print(content, flush=True)
-    for steam_id in omitted_dlcs:
-        logger.info(
-            "Omitted DLC %d (%s)",
-            steam_id,
-            resolve_dlc_name(steam_id),
-        )
+
+
+def _log_omitted_dlc(steam_id: int) -> None:
+    logger.info(
+        "Omitted DLC %d (%s)",
+        steam_id,
+        resolve_dlc_name(steam_id),
+    )
+
+
+def _log_a3ulml_omitted(entries: Iterable[A3ulmlOmittedEntry]) -> None:
+    for entry in entries:
+        if isinstance(entry, A3ulmlOmittedDlc):
+            _log_omitted_dlc(entry.steam_id)
+        else:
+            logger.warning(
+                "Omitted mod '%s' with undefined Steam ID (0)",
+                entry.name,
+            )
+
+
+def _warn_undefined_steam_ids(rules: Arma3Rules) -> None:
+    for mod in rules.mods:
+        if mod.steam_id == 0:
+            logger.warning("Mod '%s' has an undefined Steam ID (0)", mod.name)
 
 
 def main(
@@ -469,9 +488,7 @@ def main(
         return 1
 
     rules = query.rules
-    for mod in rules.mods:
-        if mod.steam_id == 0:
-            logger.warning("Mod '%s' has an undefined Steam ID (0)", mod.name)
+    _warn_undefined_steam_ids(rules)
     if rules.mods:
         logger.info("Server requires %d mod entries", len(rules.mods))
     else:
@@ -485,9 +502,12 @@ def main(
         assert query.info is not None
         Console().print(_format_rich(query.info, rules))
     elif output_format == "html":
-        preset = format_html_preset(rules)
-        _emit_preset(preset.content, "html", preset.omitted_dlcs)
+        html_preset = format_html_preset(rules)
+        _emit_preset(html_preset.content, "html")
+        for steam_id in html_preset.omitted_dlcs:
+            _log_omitted_dlc(steam_id)
     else:
         a3ulml_preset = format_a3ulml(rules)
-        _emit_preset(a3ulml_preset.content, "json", a3ulml_preset.omitted_dlcs)
+        _emit_preset(a3ulml_preset.content, "json")
+        _log_a3ulml_omitted(a3ulml_preset.omitted)
     return 0
