@@ -167,6 +167,8 @@ arma3-query-modpack filter arma.thegamecracks.xyz \
   ~/.steam/steam/steamapps/workshop/content/107410
 ```
 
+![Modpack filtering demo](https://raw.githubusercontent.com/thegamecracks/arma3-query-modpack/refs/heads/main/docs/filter.gif)
+
 On Linux, the default paths are the two listed above. On Windows, it's:
 
 - `C:\Program Files (x86)\Steam\steamapps\common\Arma 3`
