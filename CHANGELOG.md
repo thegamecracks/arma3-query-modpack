@@ -10,16 +10,18 @@ and this project adheres to
 
 ### Added
 
-- (dev-only) Added `just test` to run the test suite across Python 3.11 through
-  3.15.
-- (dev-only) Added `just release` to bump the version, update the changelog,
-  commit, and tag a new release, then print the commands to push it.
+- Added support for Python 3.11-3.13 (or in other words, lowered the minimum
+  Python version to 3.11).
+- (dev-only) Added Justfile recipes
+  - `just test`: runs the test suite across Python 3.11-3.15
+  - `just clean`: removes the `.venvs/` test suite environments
+  - `just release`: prepares and tags a new release to be pushed
 
 ### Changed
 
-- Replaced pydantic with the standard library to reduce install size.
-- Lowered the minimum supported Python version from 3.14 to 3.11.
-- Added support for Python 3.12, 3.13, and 3.15.
+- Replaced pydantic with standard library to reduce install size by 7 MiB and
+  remove platform-dependent dependencies. I just like pydantic you know? If we
+  need to deserialize stuff, I'm trying msgspec since that's 0.5 MiB.
 
 ## [1.1.1] - 2026-12-24
 
