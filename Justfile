@@ -6,13 +6,26 @@ default: test
 test version="":
     #!/usr/bin/env bash
     set -euo pipefail
+
     matrix="{{version}}"
     if [[ -z "$matrix" ]]; then
         matrix="{{versions}}"
     fi
+
+    mkdir -p .venvs
+
     for version in $matrix; do
-        uv python install "$version"
-        UV_PROJECT_ENVIRONMENT=".venvs/$version" uv run --python "$version" pytest -q --tb=short
+        printf 'Python %s: ' "$version"
+        log=".venvs/pytest-$version.log"
+        if UV_PROJECT_ENVIRONMENT=".venvs/$version" uv run --quiet --python "$version" \
+            pytest -q --tb=short >"$log" 2>&1; then
+            echo "passed"
+            rm -f "$log"
+        else
+            echo "failed"
+            cat "$log"
+            exit 1
+        fi
     done
 
 # Remove the per-version test environments.
