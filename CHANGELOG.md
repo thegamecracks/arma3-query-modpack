@@ -15,11 +15,6 @@ and this project adheres to
 - Added an explicit `query` subcommand; the legacy top-level `HOST[:PORT]`
   invocation remains supported as an alias.
 
-### Fixed
-
-- The `filter` subcommand no longer excludes Mods for orphaned Signature files
-  that do not correspond to an Addon file.
-
 ## [1.2.0] - 2026-12-25
 
 ### Added
