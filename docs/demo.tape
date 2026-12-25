@@ -16,7 +16,7 @@ Set TypingSpeed 50ms
 Set WindowBar Colorful
 Set BorderRadius 8
 Set MarginFill "#1e1e2e"
-Set Margin 40
+Set Margin 20
 Set WaitTimeout 30s
 
 Hide
