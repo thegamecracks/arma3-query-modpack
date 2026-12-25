@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-25
+
 ### Added
 
 - Added support for Python 3.11-3.13 (or in other words, lowered the minimum
@@ -60,7 +62,8 @@ and this project adheres to
 
 This is the first release of arma3-query-modpack! 🎉
 
-[Unreleased]: https://github.com/thegamecracks/arma3-query-modpack/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/thegamecracks/arma3-query-modpack/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/thegamecracks/arma3-query-modpack/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/thegamecracks/arma3-query-modpack/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/thegamecracks/arma3-query-modpack/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/thegamecracks/arma3-query-modpack/releases/tag/v1.0.0
