@@ -14,6 +14,10 @@ Mods. _Avoid_: Addon, workshop mod
 **Modpack**: The set of Mods and Creator DLCs required by an Arma 3 server.
 _Avoid_: Mod list, pack
 
+**Preset**: A launcher-specific file listing the Modpack entries that the
+launcher can use. A Preset omits entries that the launcher cannot represent.
+_Avoid_: Mod list, modpack file
+
 **Mod library**: A local directory containing installed Mods and/or Creator DLCs
 to filter against a server: either a Workshop content directory or an Arma 3
 game root. _Avoid_: modlist, modpack, mod root
