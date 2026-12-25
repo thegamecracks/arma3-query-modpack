@@ -6,8 +6,6 @@ import argparse
 import asyncio
 import logging
 import math
-import os
-import platform
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -27,7 +25,14 @@ from rich.text import Text
 from .a3ulml import format_a3ulml
 from .address import Address, AddressError, ResolutionError, ResolvedAddress, Resolver
 from .html_preset import format_html_preset
-from .library import FilterResult, default_mod_library_paths, filter_mod_libraries
+from .library import (
+    FilterResult,
+    InvalidModLibraryPath,
+    NoModLibrariesAvailable,
+    UnsupportedPlatform,
+    filter_mod_libraries,
+    resolve_mod_libraries,
+)
 from .modpack import CreatorDlc, Mod, Modpack, ModpackEntry
 from .preset import PresetFormat, classify_preset
 from .report import log_omitted, log_undefined_steam_ids
@@ -421,51 +426,6 @@ def _setup_logging(*, verbose: bool) -> None:
     )
 
 
-def _is_readable_dir(path: Path) -> bool:
-    if not path.is_dir():
-        return False
-    try:
-        with os.scandir(path):
-            pass
-    except OSError:
-        return False
-    return True
-
-
-def _resolve_mod_library_paths(explicit: Sequence[Path]) -> tuple[Path, ...] | None:
-    paths: list[Path] = []
-
-    if explicit:
-        seen: set[Path] = set()
-        for path in explicit:
-            if path in seen:
-                log.debug("Ignoring repeated Mod library path %s", path)
-                continue
-            seen.add(path)
-            if not _is_readable_dir(path):
-                log.error("Invalid Mod library path %s", path)
-                return None
-            paths.append(path)
-    else:
-        defaults = default_mod_library_paths()
-        if defaults is None:
-            log.error(
-                "No default Mod library paths for %s; specify MOD_LIBRARY paths explicitly",
-                platform.system(),
-            )
-            return None
-        for path in defaults:
-            if _is_readable_dir(path):
-                paths.append(path)
-            else:
-                log.debug("Skipping unavailable default Mod library %s", path)
-
-    if not paths:
-        log.error("No Mod libraries available; specify MOD_LIBRARY paths explicitly")
-        return None
-    return tuple(paths)
-
-
 def _entry_kind(entry: Mod | CreatorDlc) -> str:
     return "Creator DLC" if isinstance(entry, CreatorDlc) else "Mod"
 
@@ -541,9 +501,22 @@ def _run_filter(
     client_factory: _ClientFactory,
     resolver: Resolver,
 ) -> int:
-    library_paths = _resolve_mod_library_paths(args.mod_libraries)
-    if library_paths is None:
+    resolution = resolve_mod_libraries(args.mod_libraries)
+
+    if isinstance(resolution, InvalidModLibraryPath):
+        log.error("Invalid Mod library path %s", resolution.path)
         return 1
+    if isinstance(resolution, UnsupportedPlatform):
+        log.error(
+            "No default Mod library paths for %s; specify MOD_LIBRARY paths explicitly",
+            resolution.system,
+        )
+        return 1
+    if isinstance(resolution, NoModLibrariesAvailable):
+        log.error("No Mod libraries available; specify MOD_LIBRARY paths explicitly")
+        return 1
+
+    library_paths = resolution.paths
 
     query = asyncio.run(
         _query_server(

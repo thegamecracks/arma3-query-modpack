@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import logging
+import os
 import platform
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeAlias
 
 from .modpack import CreatorDlc, Mod, ModpackEntry
 
@@ -17,8 +18,13 @@ if TYPE_CHECKING:
 __all__ = (
     "ExcludedMod",
     "FilterResult",
-    "default_mod_library_paths",
+    "InvalidModLibraryPath",
+    "ModLibraryResolution",
+    "NoModLibrariesAvailable",
+    "ResolvedModLibraries",
+    "UnsupportedPlatform",
     "filter_mod_libraries",
+    "resolve_mod_libraries",
 )
 
 log = logging.getLogger(__name__)
@@ -49,13 +55,44 @@ class FilterResult:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class ResolvedModLibraries:
+    """Mod libraries available for filtering."""
+
+    paths: tuple[Path, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class InvalidModLibraryPath:
+    """An explicit Mod library path that is not a readable directory."""
+
+    path: Path
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UnsupportedPlatform:
+    """A platform with no default Mod library paths."""
+
+    system: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NoModLibrariesAvailable:
+    """No default Mod library paths were readable."""
+
+
+ModLibraryResolution: TypeAlias = (
+    ResolvedModLibraries | InvalidModLibraryPath | UnsupportedPlatform | NoModLibrariesAvailable
+)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _ScannedEntry:
     entry: ModpackEntry
     addon_files: tuple[Path, ...]
     signature_files: tuple[Path, ...]
 
 
-def default_mod_library_paths() -> tuple[Path, Path] | None:
+def _default_mod_library_paths() -> tuple[Path, Path] | None:
     """Return default Mod library paths for the current platform."""
     system = platform.system()
 
@@ -73,6 +110,53 @@ def default_mod_library_paths() -> tuple[Path, Path] | None:
             ),
         )
     return None
+
+
+def _is_readable_dir(path: Path) -> bool:
+    if not path.is_dir():
+        return False
+
+    try:
+        with os.scandir(path):
+            pass
+    except OSError:
+        return False
+
+    return True
+
+
+def resolve_mod_libraries(explicit_paths: Sequence[Path]) -> ModLibraryResolution:
+    """Resolve explicit or default Mod library paths into usable libraries."""
+    paths: list[Path] = []
+
+    if explicit_paths:
+        seen: set[Path] = set()
+
+        for path in explicit_paths:
+            if path in seen:
+                log.debug("Ignoring repeated Mod library path %s", path)
+                continue
+            seen.add(path)
+
+            if not _is_readable_dir(path):
+                return InvalidModLibraryPath(path=path)
+            paths.append(path)
+    else:
+        defaults = _default_mod_library_paths()
+
+        if defaults is None:
+            return UnsupportedPlatform(system=platform.system())
+
+        for path in defaults:
+            if _is_readable_dir(path):
+                paths.append(path)
+            else:
+                log.debug("Skipping unavailable default Mod library %s", path)
+
+    if not paths:
+        return NoModLibrariesAvailable()
+
+    return ResolvedModLibraries(paths=tuple(paths))
 
 
 def _read_text(path: Path) -> str | None:
