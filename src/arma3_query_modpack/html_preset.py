@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Generator, Iterable
-from dataclasses import dataclass
 from xml.sax.saxutils import escape
 
-from .modpack import CreatorDlc, Modpack, ModpackEntry
+from .modpack import Mod, ModpackEntry
 from .steam import workshop_url
 
 _IMPORT_NOTE = (
@@ -137,18 +136,9 @@ _FOOTER = """      </table>
 </html>"""
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class HtmlPreset:
-    """Rendered Arma 3 Launcher HTML preset and omitted entries in server order."""
-
-    content: str
-    omitted: tuple[ModpackEntry, ...]
-
-
 def _iter_rows(entries: Iterable[ModpackEntry]) -> Generator[str]:
     for entry in entries:
-        if isinstance(entry, CreatorDlc):
-            continue
+        assert isinstance(entry, Mod)
 
         if not entry.has_workshop_id:
             yield _LOCAL_ROW_TEMPLATE.format(
@@ -162,19 +152,6 @@ def _iter_rows(entries: Iterable[ModpackEntry]) -> Generator[str]:
             )
 
 
-def _iter_omitted_entries(
-    entries: Iterable[ModpackEntry],
-) -> Generator[ModpackEntry]:
-    for entry in entries:
-        if isinstance(entry, CreatorDlc):
-            yield entry
-
-
-def format_html_preset(modpack: Modpack) -> HtmlPreset:
-    """Render an Arma 3 Launcher HTML preset for the given Modpack."""
-    content = _HEADER + "".join(_iter_rows(modpack.entries)) + _FOOTER
-
-    return HtmlPreset(
-        content=content,
-        omitted=tuple(_iter_omitted_entries(modpack.entries)),
-    )
+def format_html_preset(entries: Iterable[ModpackEntry]) -> str:
+    """Render an Arma 3 Launcher HTML preset for the given Modpack entries."""
+    return _HEADER + "".join(_iter_rows(entries)) + _FOOTER

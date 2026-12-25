@@ -6,7 +6,7 @@ import json
 from collections.abc import Generator, Iterable
 from dataclasses import asdict, dataclass
 
-from .modpack import CreatorDlc, Modpack, ModpackEntry
+from .modpack import Mod, ModpackEntry
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -25,19 +25,9 @@ class A3ulmlPresetModel:
     mods: list[A3ulmlMod]
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class A3ulmlPreset:
-    """Serialized Arma 3 Unix Launcher preset and omitted entries in server order."""
-
-    content: str
-    omitted: tuple[ModpackEntry, ...]
-
-
 def _iter_mods(entries: Iterable[ModpackEntry]) -> Generator[A3ulmlMod]:
     for entry in entries:
-        if isinstance(entry, CreatorDlc) or not entry.has_workshop_id:
-            continue
-
+        assert isinstance(entry, Mod)
         yield A3ulmlMod(
             enabled=True,
             name=entry.name,
@@ -45,20 +35,8 @@ def _iter_mods(entries: Iterable[ModpackEntry]) -> Generator[A3ulmlMod]:
         )
 
 
-def _iter_omitted_entries(
-    entries: Iterable[ModpackEntry],
-) -> Generator[ModpackEntry]:
-    for entry in entries:
-        if isinstance(entry, CreatorDlc) or not entry.has_workshop_id:
-            yield entry
+def format_a3ulml(entries: Iterable[ModpackEntry]) -> str:
+    """Render an Arma 3 Unix Launcher preset for the given Modpack entries."""
+    mods = sorted(_iter_mods(entries), key=lambda mod: mod.name.casefold())
 
-
-def format_a3ulml(modpack: Modpack) -> A3ulmlPreset:
-    """Render an Arma 3 Unix Launcher preset for the given Modpack."""
-    mods = sorted(_iter_mods(modpack.entries), key=lambda mod: mod.name.casefold())
-    content = json.dumps(asdict(A3ulmlPresetModel(mods=mods)), indent=4, ensure_ascii=False)
-
-    return A3ulmlPreset(
-        content=content,
-        omitted=tuple(_iter_omitted_entries(modpack.entries)),
-    )
+    return json.dumps(asdict(A3ulmlPresetModel(mods=mods)), indent=4, ensure_ascii=False)

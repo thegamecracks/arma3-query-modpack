@@ -24,11 +24,12 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
-from .a3ulml import A3ulmlPreset, format_a3ulml
+from .a3ulml import format_a3ulml
 from .address import Address, AddressError, ResolutionError, ResolvedAddress, Resolver
-from .html_preset import HtmlPreset, format_html_preset
+from .html_preset import format_html_preset
 from .library import FilterResult, default_mod_library_paths, filter_mod_libraries
 from .modpack import CreatorDlc, Mod, Modpack, ModpackEntry
+from .preset import PresetFormat, classify_preset
 from .report import log_omitted, log_undefined_steam_ids
 from .steam import creator_dlc_url, workshop_url
 
@@ -499,21 +500,26 @@ def _log_filter_result(result: FilterResult) -> None:
 def _build_preset(
     modpack: Modpack,
     output_format: str,
-) -> tuple[HtmlPreset | A3ulmlPreset | None, tuple[ModpackEntry, ...]]:
+) -> tuple[str | None, tuple[ModpackEntry, ...]]:
     if output_format == "html":
-        preset: HtmlPreset | A3ulmlPreset = format_html_preset(modpack)
+        preset_format = PresetFormat.HTML
+        format_preset = format_html_preset
     elif output_format == "a3ulml":
-        preset = format_a3ulml(modpack)
+        preset_format = PresetFormat.A3ULML
+        format_preset = format_a3ulml
     else:
         return None, ()
-    return preset, preset.omitted
+
+    classification = classify_preset(modpack, preset_format)
+    return format_preset(classification.supported), classification.omitted
 
 
 def _emit_modpack_output(
     output_format: str,
     info: ClientEventInfo | None,
     modpack: Modpack,
-    preset: HtmlPreset | A3ulmlPreset | None,
+    preset_content: str | None,
+    omitted: tuple[ModpackEntry, ...],
 ) -> None:
     if output_format == "plain":
         output = _format_plain(modpack)
@@ -523,10 +529,10 @@ def _emit_modpack_output(
         assert info is not None
         Console().print(_format_rich(info, modpack))
     else:
-        assert preset is not None
+        assert preset_content is not None
         syntax = "html" if output_format == "html" else "json"
-        _emit_preset(preset.content, syntax)
-        log_omitted(preset.omitted)
+        _emit_preset(preset_content, syntax)
+        log_omitted(omitted)
 
 
 def _run_filter(
@@ -562,10 +568,10 @@ def _run_filter(
 
     result = filter_mod_libraries(library_paths, rules.signatures)
     modpack = Modpack(entries=result.allowed)
-    preset, _ = _build_preset(modpack, output_format)
+    preset_content, omitted = _build_preset(modpack, output_format)
 
     _log_filter_result(result)
-    _emit_modpack_output(output_format, query.info, modpack, preset)
+    _emit_modpack_output(output_format, query.info, modpack, preset_content, omitted)
 
     return 0
 
@@ -604,7 +610,7 @@ def main(
 
     rules = query.rules
     modpack = Modpack.from_rules(rules)
-    preset, omitted = _build_preset(modpack, output_format)
+    preset_content, omitted = _build_preset(modpack, output_format)
 
     log_undefined_steam_ids(modpack, omitted)
     if rules.mods:
@@ -612,6 +618,6 @@ def main(
     else:
         log.info("Server requires no mods")
 
-    _emit_modpack_output(output_format, query.info, modpack, preset)
+    _emit_modpack_output(output_format, query.info, modpack, preset_content, omitted)
 
     return 0
