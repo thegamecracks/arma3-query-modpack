@@ -1,8 +1,8 @@
 {
   "skills": {
     "changelog-cli": {
-      "commit": "a7007c1be63f4e67c65490e2dac1f36adc617d63",
-      "computedHash": "960f5117a61dca1bf9d0dc0b05566f815d4677d938f907ebd6a2a811785945ad",
+      "commit": "f0d59b2e67c7801207b56d346a81decf4926a564",
+      "computedHash": "9a51343098c3d040d15936b8c282a787d57e1ba913ad81785ebca152ae28359b",
       "skillPath": "stow/.pi/agent/skills/changelog-cli/SKILL.md",
       "source": "thegamecracks/dotfiles-public",
       "sourceType": "github"

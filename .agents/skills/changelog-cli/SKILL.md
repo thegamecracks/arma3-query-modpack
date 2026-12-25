@@ -40,6 +40,10 @@ Use `--interactive` to enter changes one at a time, or `--dry-run` to print the
 result without writing it. Entries may use other flags: `--deprecated`,
 `--removed`, and `--security`.
 
+Only add entries for user-visible changes. If a change belongs to a feature
+already listed under `[Unreleased]`, fold significant changes into that
+feature's entry and skip minor changes such as bug fixes.
+
 ## Release a version
 
 Release the unreleased section with an explicit version:
