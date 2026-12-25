@@ -243,12 +243,13 @@ also get the server name as a bonus (only rich queries this).
         </tr>
 ```
 
-Choose this format with `arma3-query-modpack -f html ...`, and redirect to a
-file with `> modpack.html`. Use this if you want to download all mods at once by
-dragging it into the Launcher window, or importing it as a preset.
+Use this if you want to download all mods at once by dragging it into the
+Launcher window, or importing it as a preset. Usually you'd combine this with
+`>` shell redirection to save it to a file, e.g.
+`arma3-query-modpack query -f html ... > modpack.html`.
 
 If this is the only reason you need the CLI though, I would suggest using the
-Launcher's server browser instead. That servers tab can list and download mods
+Launcher's server browser instead. The servers tab can list and download mods
 the same way that this CLI does (A2S queries), and it's usually more convenient
 than sharing modpack files. It also works with Creator DLCs, which modpack files
 don't support (I think).
