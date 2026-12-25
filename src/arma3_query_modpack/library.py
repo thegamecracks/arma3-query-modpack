@@ -278,33 +278,16 @@ def _matching_signatures(
     return tuple(matches)
 
 
-def _signature_key_name(signature_file: Path) -> str | None:
-    try:
-        data = signature_file.read_bytes()
-    except OSError:
-        return None
-
-    authority = data.split(b"\x00", 1)[0]
-    if not authority:
-        return None
-    return authority.decode("utf-8", errors="replace")
-
-
 def _signature_problem(
     signature_file: Path,
-    filename_key_name: str,
+    key_name: str,
     allowed_keys: set[str],
 ) -> str | None:
-    key_name = _signature_key_name(signature_file)
-    if key_name is None:
-        return f"Signature file {signature_file.name!r} has no readable Key name"
-    if key_name.casefold() != filename_key_name.casefold():
-        log.debug(
-            "Signature file %s has authority %r that differs from filename Key name %r",
-            signature_file.name,
-            key_name,
-            filename_key_name,
-        )
+    """Check a filename-derived key name against the server's allowed keys.
+
+    An alternative implementation would extract the authority from the
+    Signature file contents by splitting on the first NUL byte.
+    """
     if key_name.casefold() not in allowed_keys:
         return f"Signature file {signature_file.name!r} references disallowed Key name {key_name!r}"
     return None

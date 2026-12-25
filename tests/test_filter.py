@@ -224,11 +224,11 @@ def test_filter_skips_unreadable_addons_directories(
     assert "Failed to read directory" in captured.err
 
 
-def test_filter_reads_authority_from_signature_content_and_logs_filename_mismatch(
+def test_filter_reads_authority_from_signature_filename_ignoring_content(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Signature authority comes from file contents, with filename mismatches debug-logged."""
+    """Signature authority comes from the filename, regardless of file contents."""
     workshop = tmp_path / "workshop"
     _write_files(
         workshop / "100",
@@ -255,19 +255,18 @@ def test_filter_reads_authority_from_signature_content_and_logs_filename_mismatc
         == 0
     )
     captured = capsys.readouterr()
-    assert captured.out == f"{100:<10} Content Allowed\n"
-    assert "Excluded Mod 101 (Filename Only Allowed)" in captured.err
-    assert "disallowed Key name 'Other'" in captured.err
-    assert "differs from filename Key name 'WrongName'" in captured.err
-    assert "differs from filename Key name 'ServerKey'" in captured.err
+    assert captured.out == f"{101:<10} Filename Only Allowed\n"
+    assert "Excluded Mod 100 (Content Allowed)" in captured.err
+    assert "disallowed Key name 'WrongName'" in captured.err
+    assert "differs from filename Key name" not in captured.err
 
 
-def test_filter_excludes_signatures_without_readable_authority(
+def test_filter_reads_signature_authority_without_reading_contents(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Unreadable or empty Signature files produce exclusion reasons, not failures."""
+    """Unreadable or empty Signature files are accepted from their filenames."""
     workshop = tmp_path / "workshop"
     _write_files(
         workshop / "100",
@@ -285,11 +284,11 @@ def test_filter_excludes_signatures_without_readable_authority(
             "addons/b.pbo.ServerKey.bisign": b"",
         },
     )
-    locked_signature = workshop / "100" / "addons" / "a.pbo.ServerKey.bisign"
+    unreadable_signature = workshop / "100" / "addons" / "a.pbo.ServerKey.bisign"
     original_read_bytes = Path.read_bytes
 
     def failing_read_bytes(path: Path) -> bytes:
-        if path == locked_signature:
+        if path == unreadable_signature:
             raise PermissionError(path)
         return original_read_bytes(path)
 
@@ -302,11 +301,12 @@ def test_filter_excludes_signatures_without_readable_authority(
         == 0
     )
     captured = capsys.readouterr()
-    assert captured.out == ""
-    assert "INFO     > Allowed 0, excluded 2, unverifiable 0" in captured.err
-    assert "Excluded Mod 100 (Unreadable Signature)" in captured.err
-    assert "Excluded Mod 101 (Empty Signature)" in captured.err
-    assert captured.err.count("no readable Key name") == 2
+    assert captured.out.splitlines() == [
+        f"{101:<10} Empty Signature",
+        f"{100:<10} Unreadable Signature",
+    ]
+    assert "INFO     > Allowed 2, excluded 0, unverifiable 0" in captured.err
+    assert "no readable Key name" not in captured.err
 
 
 def test_filter_scans_workshop_mods_and_game_root_creator_dlcs(
