@@ -29,7 +29,6 @@ requires-python = ">=3.14"
 dependencies = [
     "dnspython>=2.9.2",
     "little-a2s>=0.7.3",
-    "pydantic>=2.14.4",
     "rich>=15.0.0",
 ]
 

@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Generator, Iterable
-from dataclasses import dataclass
-
-from pydantic import BaseModel
+from dataclasses import asdict, dataclass
 
 from .modpack import CreatorDlc, Modpack, ModpackEntry
 from .report import OmittedCreatorDlc, OmittedEntry, OmittedMod
 
 
-class A3ulmlMod(BaseModel):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class A3ulmlMod:
     """A mod entry in an Arma 3 Unix Launcher preset."""
 
     enabled: bool
@@ -19,7 +19,8 @@ class A3ulmlMod(BaseModel):
     path: str
 
 
-class A3ulmlPresetModel(BaseModel):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class A3ulmlPresetModel:
     """The top-level schema of an Arma 3 Unix Launcher preset."""
 
     mods: list[A3ulmlMod]
@@ -58,7 +59,7 @@ def _iter_omitted_entries(
 def format_a3ulml(modpack: Modpack) -> A3ulmlPreset:
     """Render an Arma 3 Unix Launcher preset for the given Modpack."""
     mods = sorted(_iter_mods(modpack.entries), key=lambda mod: mod.name.casefold())
-    content = A3ulmlPresetModel(mods=mods).model_dump_json(indent=4)
+    content = json.dumps(asdict(A3ulmlPresetModel(mods=mods)), indent=4, ensure_ascii=False)
 
     return A3ulmlPreset(
         content=content,

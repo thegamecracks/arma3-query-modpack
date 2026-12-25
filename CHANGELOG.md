@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- Replaced pydantic with the standard library to reduce install size.
+
 ## [1.1.1] - 2026-12-24
 
 ### Added
