@@ -178,14 +178,21 @@ uses. Basically, the
 returns a list of `.bikey` files that the server has installed (I think
 technically they're the keys' authorities, not literal filenames). Every mod has
 `.pbo` addon files (`.ebo` for CDLC), and each one can be signed by a private
-key to produce a `.bisign` signature embedding the public key.
+key to produce a `.bisign` signature embedding the public key and its authority
+name.
 
 For each mod this CLI discovers, it makes sure every addon has an accompanying
-`.bisign` signature, and the authority inside that signature must match one of
+`.bisign` signature, and the authority shown in the filename must match one of
 the authorities reported by the server. If any addon doesn't satisfy this, it
 almost definitely won't be allowed by the server. If it does satisfy all, then
 it _probably_ will be allowed, although we can't guarantee it since we're not
 truly verifying the signatures.
+
+> [!NOTE]
+>
+> To save some disk I/O, the CLI parses just the filename instead of reading the
+> `.bisign` contents. Also, key authorities are compared case-insensitively. I
+> don't know if the launcher does it this way or the other way.
 
 It's possible some mods may be signed by two distinct private keys that
 incorrectly reuse the same authority name, in which case I believe the Arma 3
