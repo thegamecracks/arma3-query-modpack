@@ -25,7 +25,7 @@ Launcher presets, and
 ![arma3-query-modpack demo](https://raw.githubusercontent.com/thegamecracks/arma3-query-modpack/refs/heads/main/docs/demo.gif)
 
 It can also create modpacks from your installed mods filtered to ones allowed on
-a given server (see [Filtering installed Mods](#filtering-installed-mods)).
+a given server (see [Filtering installed mods](#filtering-installed-mods)).
 
 > [!CAUTION]
 >
@@ -46,7 +46,7 @@ a given server (see [Filtering installed Mods](#filtering-installed-mods)).
   - [Table of contents](#table-of-contents)
   - [Installation](#installation)
   - [Usage](#usage)
-    - [Filtering installed Mods](#filtering-installed-mods)
+    - [Filtering installed mods](#filtering-installed-mods)
     - [Unknown mods](#unknown-mods)
     - [Creator DLC](#creator-dlc)
   - [Output formats](#output-formats)
@@ -154,7 +154,7 @@ $ head thegamecracks_modpack.html
 body {
 ```
 
-### Filtering installed Mods
+### Filtering installed mods
 
 The `filter` subcommand lets you query a server and return every installed mod
 and CDLC you have that will (likely) be accepted:
