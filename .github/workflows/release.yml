@@ -30,9 +30,24 @@ jobs:
           name: dist-${{ runner.os }}
           path: dist/
 
+  validate-changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: parse-changelog@0.6.18
+      - name: Validate changelog entry exists for tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          parse-changelog CHANGELOG.md "$VERSION" > /dev/null
+
   publish:
     needs:
       - build
+      - validate-changelog
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
