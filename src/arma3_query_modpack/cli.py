@@ -9,10 +9,10 @@ import math
 import os
 import platform
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, Self, TypeAlias, cast
+from typing import TYPE_CHECKING, Any, Protocol, Self, TypeAlias, cast
 
 from dns.asyncresolver import Resolver as _DnsResolver
 from little_a2s import Arma3Rules, AsyncA2S
@@ -125,8 +125,67 @@ def _parse_timeout(value: str) -> float:
     return timeout
 
 
-_COMMANDS = ("query", "filter")
-_OPTIONS_WITH_VALUE = ("-f", "--format", "--timeout")
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _CommandSpec:
+    name: str
+    help: str
+    description: str
+    accepts_mod_libraries: bool = False
+
+
+_COMMANDS = (
+    _CommandSpec(
+        name="query",
+        help="query a server for its modpack",
+        description="Query an Arma 3 server for its modpack.",
+    ),
+    _CommandSpec(
+        name="filter",
+        help="filter installed Mods against a server's signatures",
+        description=("Filter a local Mod library against an Arma 3 server's server signatures."),
+        accepts_mod_libraries=True,
+    ),
+)
+_COMMAND_NAMES = frozenset(command.name for command in _COMMANDS)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _OptionSpec:
+    flags: tuple[str, ...]
+    kwargs: Mapping[str, Any]
+    takes_value: bool = False
+
+
+_COMMON_OPTIONS = (
+    _OptionSpec(
+        flags=("-f", "--format"),
+        takes_value=True,
+        kwargs={
+            "choices": _FORMATS,
+            "default": None,
+            "help": "output format (default: rich on a TTY, plain otherwise)",
+        },
+    ),
+    _OptionSpec(
+        flags=("--timeout",),
+        takes_value=True,
+        kwargs={
+            "type": _parse_timeout,
+            "default": _DEFAULT_TIMEOUT,
+            "help": f"query timeout in seconds (default: {_DEFAULT_TIMEOUT})",
+        },
+    ),
+    _OptionSpec(
+        flags=("-v", "--verbose"),
+        kwargs={
+            "action": "store_true",
+            "help": "enable DEBUG logging",
+        },
+    ),
+)
+_OPTIONS_WITH_VALUE = tuple(
+    flag for option in _COMMON_OPTIONS if option.takes_value for flag in option.flags
+)
 
 
 def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
@@ -137,7 +196,7 @@ def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
     while index < len(tokens):
         item = tokens[index]
 
-        if item in _COMMANDS:
+        if item in _COMMAND_NAMES:
             return [item, *tokens[:index], *tokens[index + 1 :]]
         if item in ("-h", "--help"):
             return tokens
@@ -155,25 +214,8 @@ def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
 
 
 def _add_common_options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "-f",
-        "--format",
-        choices=_FORMATS,
-        default=None,
-        help="output format (default: rich on a TTY, plain otherwise)",
-    )
-    parser.add_argument(
-        "--timeout",
-        type=_parse_timeout,
-        default=_DEFAULT_TIMEOUT,
-        help=f"query timeout in seconds (default: {_DEFAULT_TIMEOUT})",
-    )
-    parser.add_argument(
-        "-v",
-        "--verbose",
-        action="store_true",
-        help="enable DEBUG logging",
-    )
+    for option in _COMMON_OPTIONS:
+        parser.add_argument(*option.flags, **option.kwargs)
 
 
 def _add_address_argument(parser: argparse.ArgumentParser) -> None:
@@ -195,28 +237,22 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    query_parser = subparsers.add_parser(
-        "query",
-        help="query a server for its modpack",
-        description="Query an Arma 3 server for its modpack.",
-    )
-    _add_common_options(query_parser)
-    _add_address_argument(query_parser)
-
-    filter_parser = subparsers.add_parser(
-        "filter",
-        help="filter installed Mods against a server's signatures",
-        description=("Filter a local Mod library against an Arma 3 server's server signatures."),
-    )
-    _add_common_options(filter_parser)
-    _add_address_argument(filter_parser)
-    filter_parser.add_argument(
-        "mod_libraries",
-        metavar="MOD_LIBRARY",
-        nargs="*",
-        type=Path,
-        help="Mod library path (default: platform Steam directories)",
-    )
+    for command in _COMMANDS:
+        command_parser = subparsers.add_parser(
+            command.name,
+            help=command.help,
+            description=command.description,
+        )
+        _add_common_options(command_parser)
+        _add_address_argument(command_parser)
+        if command.accepts_mod_libraries:
+            command_parser.add_argument(
+                "mod_libraries",
+                metavar="MOD_LIBRARY",
+                nargs="*",
+                type=Path,
+                help="Mod library path (default: platform Steam directories)",
+            )
 
     return parser
 
