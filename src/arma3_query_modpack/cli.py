@@ -23,7 +23,6 @@ from rich.text import Text
 
 from .a3ulml import A3ulmlPreset, format_a3ulml
 from .address import Address, AddressError, ResolutionError, ResolvedAddress, Resolver
-from .dlc import resolve_dlc_name
 from .html_preset import HtmlPreset, format_html_preset
 from .modpack import CreatorDlc, Modpack
 from .report import OmittedEntry, log_omitted, log_undefined_steam_ids
@@ -276,7 +275,7 @@ async def _query_server(
 
 def _format_plain(modpack: Modpack) -> str:
     lines = [
-        f"{entry.steam_id:<10} (DLC) {resolve_dlc_name(entry.steam_id)}"
+        f"{entry.steam_id:<10} (DLC) {entry.name}"
         if isinstance(entry, CreatorDlc)
         else f"{entry.steam_id:<10} {entry.name}"
         for entry in modpack.entries
@@ -312,7 +311,7 @@ def _format_rich(info: ClientEventInfo, modpack: Modpack) -> Table:
     for index, entry in enumerate(modpack.entries, start=1):
         if isinstance(entry, CreatorDlc):
             mod_type = "DLC"
-            name = resolve_dlc_name(entry.steam_id)
+            name = entry.name
             url: str | None = creator_dlc_url(entry.steam_id)
         else:
             mod_type = "Mod"

@@ -51,7 +51,7 @@ def _iter_omitted_entries(
 ) -> Generator[OmittedEntry]:
     for entry in entries:
         if isinstance(entry, CreatorDlc):
-            yield OmittedCreatorDlc(steam_id=entry.steam_id)
+            yield OmittedCreatorDlc(steam_id=entry.steam_id, name=entry.name)
         elif not entry.has_workshop_id:
             yield OmittedMod(name=entry.name)
 

@@ -8,7 +8,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypeAlias
 
-from .dlc import resolve_dlc_name
 from .modpack import CreatorDlc
 
 if TYPE_CHECKING:
@@ -30,6 +29,7 @@ class OmittedCreatorDlc:
     """A Creator DLC omitted from a preset."""
 
     steam_id: int
+    name: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -71,5 +71,5 @@ def log_omitted(entries: Iterable[OmittedEntry]) -> None:
             log.info(
                 "Omitted DLC %d (%s)",
                 entry.steam_id,
-                resolve_dlc_name(entry.steam_id),
+                entry.name,
             )

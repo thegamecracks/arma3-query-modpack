@@ -168,7 +168,7 @@ def _iter_omitted_entries(
 ) -> Generator[OmittedEntry]:
     for entry in entries:
         if isinstance(entry, CreatorDlc):
-            yield OmittedCreatorDlc(steam_id=entry.steam_id)
+            yield OmittedCreatorDlc(steam_id=entry.steam_id, name=entry.name)
 
 
 def format_html_preset(modpack: Modpack) -> HtmlPreset:
