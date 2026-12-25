@@ -148,8 +148,9 @@ _COMMON_OPTIONS = (
     _OptionSpec(
         flags=("-v", "--verbose"),
         kwargs={
-            "action": "store_true",
-            "help": "enable DEBUG logging",
+            "action": "count",
+            "default": 0,
+            "help": "enable package DEBUG logging (-vv enables it globally)",
         },
     ),
 )
@@ -227,7 +228,7 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _setup_logging(*, verbose: bool) -> None:
+def _setup_logging(*, verbosity: int) -> None:
     handler = _RichLogHandler(
         console=Console(stderr=True, soft_wrap=True),
         show_time=False,
@@ -242,11 +243,24 @@ def _setup_logging(*, verbose: bool) -> None:
             style="{",
         ),
     )
+
+    package_logger = logging.getLogger(__name__.partition(".")[0])
+    if verbosity >= 2:
+        root_level = logging.DEBUG
+        package_level = logging.NOTSET
+    elif verbosity == 1:
+        root_level = logging.INFO
+        package_level = logging.DEBUG
+    else:
+        root_level = logging.INFO
+        package_level = logging.NOTSET
+
     logging.basicConfig(
-        level=logging.DEBUG if verbose else logging.INFO,
+        level=root_level,
         handlers=[handler],
         force=True,
     )
+    package_logger.setLevel(package_level)
 
 
 def _entry_kind(entry: Mod | CreatorDlc) -> str:
@@ -338,7 +352,7 @@ def main(
     """Run the command line interface and return the exit code."""
     parser = _build_parser()
     args = parser.parse_args(_normalize_argv(argv))
-    _setup_logging(verbose=args.verbose)
+    _setup_logging(verbosity=args.verbose)
 
     if resolver is None:
         resolver = _DnsResolver()

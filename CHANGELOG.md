@@ -8,6 +8,11 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- `-v`/`--verbose` now enables DEBUG logging only for this package; pass `-vv`
+  to enable DEBUG logging globally.
+
 ## [1.3.0] - 2026-12-25
 
 ### Added

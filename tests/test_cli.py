@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import re
 import sys
 from dataclasses import dataclass
@@ -1505,3 +1506,28 @@ def test_verbose_logs_debug_details(capsys: pytest.CaptureFixture[str]) -> None:
     )
     assert "DEBUG    > Query failure details" in captured.err
     assert "Traceback (most recent call last)" in captured.err
+
+
+@pytest.mark.parametrize(
+    ("flags", "external_debug_line"),
+    [(["-v"], None), (["-vv"], "DEBUG    > third-party details")],
+    ids=["package-only", "global"],
+)
+def test_verbose_scopes_debug_logging(
+    flags: list[str],
+    external_debug_line: str | None,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """-v enables DEBUG only for this package; -vv enables it globally."""
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        logging.getLogger("third_party").debug("third-party details")
+        return StubA2S("ia1")
+
+    assert main([*flags, "127.0.0.1"], client_factory=factory) == 0
+    err = capsys.readouterr().err
+    assert "DEBUG    > Skipping SRV lookup for IP address 127.0.0.1" in err
+    if external_debug_line is None:
+        assert "third-party details" not in err
+    else:
+        assert external_debug_line in err
