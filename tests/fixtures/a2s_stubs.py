@@ -114,6 +114,25 @@ def rules_with_entries(entries: Sequence[tuple[int, bool, str]]) -> ClientEventR
     )
 
 
+def rules_with_signatures(signatures: Sequence[str]) -> ClientEventRules:
+    """Build rules containing the given server signature key names."""
+    payload = bytearray(b"\x03\x00\x00\x00\x00\x00")
+    payload.append(0)
+    payload.append(len(signatures))
+
+    for signature in signatures:
+        encoded_signature = signature.encode()
+        payload.append(len(encoded_signature))
+        payload.extend(encoded_signature)
+
+    chunks = [payload[i : i + 125] for i in range(0, len(payload), 125)]
+    total = len(chunks)
+
+    return ClientEventRules(
+        rules={bytes((index, total)): bytes(chunk) for index, chunk in enumerate(chunks, start=1)},
+    )
+
+
 class StubA2S:
     """An offline AsyncA2S stand-in returning canned fixture responses."""
 

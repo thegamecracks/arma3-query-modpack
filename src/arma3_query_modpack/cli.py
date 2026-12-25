@@ -6,9 +6,12 @@ import argparse
 import asyncio
 import logging
 import math
+import os
+import platform
 import sys
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, Self, TypeAlias, cast
 
 from dns.asyncresolver import Resolver as _DnsResolver
@@ -24,7 +27,8 @@ from rich.text import Text
 from .a3ulml import A3ulmlPreset, format_a3ulml
 from .address import Address, AddressError, ResolutionError, ResolvedAddress, Resolver
 from .html_preset import HtmlPreset, format_html_preset
-from .modpack import CreatorDlc, Modpack
+from .library import FilterResult, default_mod_library_paths, filter_mod_libraries
+from .modpack import CreatorDlc, Mod, Modpack
 from .report import OmittedEntry, log_omitted, log_undefined_steam_ids
 from .steam import creator_dlc_url, workshop_url
 
@@ -121,7 +125,7 @@ def _parse_timeout(value: str) -> float:
     return timeout
 
 
-_COMMANDS = ("query",)
+_COMMANDS = ("query", "filter")
 _OPTIONS_WITH_VALUE = ("-f", "--format", "--timeout")
 
 
@@ -150,13 +154,7 @@ def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
     return ["query", *tokens]
 
 
-def _add_query_options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "address",
-        metavar="HOST[:PORT]",
-        type=_parse_address,
-        help="server address (if no port, lookup SRV record or default 2303)",
-    )
+def _add_common_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "-f",
         "--format",
@@ -178,6 +176,15 @@ def _add_query_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_address_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "address",
+        metavar="HOST[:PORT]",
+        type=_parse_address,
+        help="server address (if no port, lookup SRV record or default 2303)",
+    )
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="arma3-query-modpack",
@@ -187,12 +194,29 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
+
     query_parser = subparsers.add_parser(
         "query",
         help="query a server for its modpack",
         description="Query an Arma 3 server for its modpack.",
     )
-    _add_query_options(query_parser)
+    _add_common_options(query_parser)
+    _add_address_argument(query_parser)
+
+    filter_parser = subparsers.add_parser(
+        "filter",
+        help="filter installed Mods against a server's signatures",
+        description=("Filter a local Mod library against an Arma 3 server's server signatures."),
+    )
+    _add_common_options(filter_parser)
+    _add_address_argument(filter_parser)
+    filter_parser.add_argument(
+        "mod_libraries",
+        metavar="MOD_LIBRARY",
+        nargs="*",
+        type=Path,
+        help="Mod library path (default: platform Steam directories)",
+    )
 
     return parser
 
@@ -360,6 +384,143 @@ def _setup_logging(*, verbose: bool) -> None:
     )
 
 
+def _is_readable_dir(path: Path) -> bool:
+    if not path.is_dir():
+        return False
+    try:
+        with os.scandir(path):
+            pass
+    except OSError:
+        return False
+    return True
+
+
+def _resolve_mod_library_paths(explicit: Sequence[Path]) -> tuple[Path, ...] | None:
+    paths: list[Path] = []
+
+    if explicit:
+        seen: set[Path] = set()
+        for path in explicit:
+            if path in seen:
+                log.debug("Ignoring repeated Mod library path %s", path)
+                continue
+            seen.add(path)
+            if not _is_readable_dir(path):
+                log.error("Invalid Mod library path %s", path)
+                return None
+            paths.append(path)
+    else:
+        defaults = default_mod_library_paths()
+        if defaults is None:
+            log.error(
+                "No default Mod library paths for %s; specify MOD_LIBRARY paths explicitly",
+                platform.system(),
+            )
+            return None
+        for path in defaults:
+            if _is_readable_dir(path):
+                paths.append(path)
+            else:
+                log.debug("Skipping unavailable default Mod library %s", path)
+
+    if not paths:
+        log.error("No Mod libraries available; specify MOD_LIBRARY paths explicitly")
+        return None
+    return tuple(paths)
+
+
+def _entry_kind(entry: Mod | CreatorDlc) -> str:
+    return "Creator DLC" if isinstance(entry, CreatorDlc) else "Mod"
+
+
+def _log_filter_result(result: FilterResult) -> None:
+    excluded = result.excluded
+    unverifiable = result.unverifiable
+    log.info(
+        "Allowed %d, excluded %d, unverifiable %d",
+        len(result.allowed),
+        len(excluded),
+        len(unverifiable),
+    )
+    for excluded_mod in unverifiable:
+        entry = excluded_mod.entry
+        log.warning(
+            "%s '%s' has addon files but no signature files",
+            _entry_kind(entry),
+            entry.name,
+        )
+    for excluded_mod in (*excluded, *unverifiable):
+        entry = excluded_mod.entry
+        log.debug(
+            "Excluded %s %d (%s): %s",
+            _entry_kind(entry),
+            entry.steam_id,
+            entry.name,
+            "; ".join(excluded_mod.reasons),
+        )
+
+
+def _run_filter(
+    args: argparse.Namespace,
+    output_format: str,
+    client_factory: _ClientFactory,
+    resolver: Resolver,
+) -> int:
+    library_paths = _resolve_mod_library_paths(args.mod_libraries)
+    if library_paths is None:
+        return 1
+
+    query = asyncio.run(
+        _query_server(
+            args.address,
+            args.timeout,
+            client_factory,
+            resolver,
+            include_info=output_format == "rich",
+        ),
+    )
+    if query is None:
+        return 1
+
+    rules = query.rules
+    if not rules.signatures:
+        log.error(
+            "Server returned no server signatures; either signature verification is "
+            "disabled (verifySignatures = 0) or the server has more than 255 keys, "
+            "which Arma 3 reports as an empty list instead of truncating",
+        )
+        return 1
+
+    result = filter_mod_libraries(library_paths, rules.signatures)
+    modpack = Modpack(entries=result.allowed)
+    preset: HtmlPreset | A3ulmlPreset | None = None
+    omitted: Iterable[OmittedEntry] = ()
+
+    if output_format == "html":
+        preset = format_html_preset(modpack)
+        omitted = preset.omitted
+    elif output_format == "a3ulml":
+        preset = format_a3ulml(modpack)
+        omitted = preset.omitted
+
+    _log_filter_result(result)
+
+    if output_format == "plain":
+        output = _format_plain(modpack)
+        if output:
+            print(output, end="", flush=True)
+    elif output_format == "rich":
+        assert query.info is not None
+        Console().print(_format_rich(query.info, modpack))
+    else:
+        assert preset is not None
+        syntax = "html" if output_format == "html" else "json"
+        _emit_preset(preset.content, syntax)
+        log_omitted(omitted)
+
+    return 0
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -375,6 +536,9 @@ def main(
         resolver = _DnsResolver()
 
     output_format = args.format or ("rich" if sys.stdout.isatty() else "plain")
+
+    if args.command == "filter":
+        return _run_filter(args, output_format, client_factory, resolver)
 
     query = asyncio.run(
         _query_server(
