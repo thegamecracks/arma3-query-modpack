@@ -1091,6 +1091,34 @@ def test_a3ulml_omits_mods_with_undefined_steam_ids_in_order(
     ]
 
 
+def test_a3ulml_omission_distinguishes_mods_with_same_name(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Omitted zero-ID Mods are tracked by entry identity, not display name."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    rules = rules_with_entries(
+        [
+            (450814997, False, "Shared Mod Name"),
+            (0, False, "Shared Mod Name"),
+        ],
+    )
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "a3ulml"], client_factory=factory) == 0
+    captured = capsys.readouterr()
+    data = json.loads(captured.out)
+    assert data["mods"] == [
+        {"enabled": True, "name": "Shared Mod Name", "path": "450814997"},
+    ]
+    warnings = [line for line in captured.err.splitlines() if line.startswith("WARNING  > ")]
+    assert warnings == [
+        "WARNING  > Mod 'Shared Mod Name' has an undefined Steam ID (0) and was omitted",
+    ]
+
+
 def test_a3ulml_warns_before_output_for_omitted_mods(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
