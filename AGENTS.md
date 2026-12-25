@@ -25,7 +25,8 @@ the user.
 
 Test application behavior only through the `arma3_query_modpack.cli.main` CLI
 seam. Treat formatters and other helpers as private implementation details and
-cover them through `main` rather than testing them directly.
+cover them through `main` rather than testing them directly. A2S stubs and rule
+payload builders live in `tests/fixtures/a2s_stubs.py`.
 
 ## Workflow
 
