@@ -8,6 +8,19 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-24
+
+### Added
+
+- Disclaimer in the README noting that the source code and tests are vibe coded.
+
+### Changed
+
+- (refactor) Applied functional style conventions across modules.
+- (refactor) Made dataclasses keyword-only.
+- (refactor) Renamed module loggers to `log`.
+- (style) Added blank lines around control flow.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added
