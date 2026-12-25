@@ -15,6 +15,11 @@ and this project adheres to
 - Added an explicit `query` subcommand; the legacy top-level `HOST[:PORT]`
   invocation remains supported as an alias.
 
+### Changed
+
+- The `filter` subcommand now reads Key names from Signature file contents
+  instead of filenames, debug-logging any mismatches.
+
 ### Fixed
 
 - The `filter` subcommand no longer excludes Mods for orphaned Signature files

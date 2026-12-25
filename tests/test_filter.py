@@ -45,7 +45,7 @@ def _factory(signatures: list[str]) -> Callable[[str, int], StubA2S]:
 def _allowed_signature() -> dict[str, bytes]:
     return {
         "addons/test.pbo": b"",
-        "addons/test.pbo.ServerKey.bisign": b"",
+        "addons/test.pbo.ServerKey.bisign": _signature_content("ServerKey"),
     }
 
 
@@ -82,7 +82,7 @@ def test_filter_plain_reports_summary_exclusions_and_debug_details(
         {
             "meta.cpp": 'name = "Delta";\n',
             "addons/b.pbo": b"",
-            "addons/b.pbo.Bad.bisign": b"",
+            "addons/b.pbo.Bad.bisign": _signature_content("Bad"),
         },
     )
     _write_files(
@@ -97,7 +97,7 @@ def test_filter_plain_reports_summary_exclusions_and_debug_details(
         {
             "meta.cpp": 'name = "Echo";\n',
             "addons/d.pbo": b"",
-            "addons/d.pbo.ServerKey.bisign": b"",
+            "addons/d.pbo.ServerKey.bisign": _signature_content("ServerKey"),
             "addons/e.pbo": b"",
         },
     )
@@ -147,7 +147,7 @@ def test_filter_uses_case_insensitive_pairings_and_ignores_orphans(
         {
             "meta.cpp": 'name = "Case Insensitive";\n',
             "Addons/main.PBO": b"",
-            "Addons/main.pbo.serverkey.BISIGN": b"",
+            "Addons/main.pbo.serverkey.BISIGN": _signature_content("ServerKey"),
             "Addons/stray.bisign": _signature_content("Other"),
         },
     )
@@ -156,7 +156,7 @@ def test_filter_uses_case_insensitive_pairings_and_ignores_orphans(
         {
             "meta.cpp": 'name = "Empty Embedded Orphan";\n',
             "addons/a.pbo": b"",
-            "addons/a.pbo.ServerKey.bisign": b"",
+            "addons/a.pbo.ServerKey.bisign": _signature_content("ServerKey"),
             "addons/stray.bisign": b"",
         },
     )
@@ -224,6 +224,91 @@ def test_filter_skips_unreadable_addons_directories(
     assert "Failed to read directory" in captured.err
 
 
+def test_filter_reads_authority_from_signature_content_and_logs_filename_mismatch(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Signature authority comes from file contents, with filename mismatches debug-logged."""
+    workshop = tmp_path / "workshop"
+    _write_files(
+        workshop / "100",
+        {
+            "meta.cpp": 'name = "Content Allowed";\n',
+            "addons/a.pbo": b"",
+            "addons/a.pbo.WrongName.bisign": _signature_content("ServerKey"),
+        },
+    )
+    _write_files(
+        workshop / "101",
+        {
+            "meta.cpp": 'name = "Filename Only Allowed";\n',
+            "addons/b.pbo": b"",
+            "addons/b.pbo.ServerKey.bisign": _signature_content("Other"),
+        },
+    )
+
+    assert (
+        main(
+            ["filter", _ADDRESS, str(workshop), "-v"],
+            client_factory=_factory(["ServerKey"]),
+        )
+        == 0
+    )
+    captured = capsys.readouterr()
+    assert captured.out == f"{100:<10} Content Allowed\n"
+    assert "Excluded Mod 101 (Filename Only Allowed)" in captured.err
+    assert "disallowed Key name 'Other'" in captured.err
+    assert "differs from filename Key name 'WrongName'" in captured.err
+    assert "differs from filename Key name 'ServerKey'" in captured.err
+
+
+def test_filter_excludes_signatures_without_readable_authority(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Unreadable or empty Signature files produce exclusion reasons, not failures."""
+    workshop = tmp_path / "workshop"
+    _write_files(
+        workshop / "100",
+        {
+            "meta.cpp": 'name = "Unreadable Signature";\n',
+            "addons/a.pbo": b"",
+            "addons/a.pbo.ServerKey.bisign": _signature_content("ServerKey"),
+        },
+    )
+    _write_files(
+        workshop / "101",
+        {
+            "meta.cpp": 'name = "Empty Signature";\n',
+            "addons/b.pbo": b"",
+            "addons/b.pbo.ServerKey.bisign": b"",
+        },
+    )
+    locked_signature = workshop / "100" / "addons" / "a.pbo.ServerKey.bisign"
+    original_read_bytes = Path.read_bytes
+
+    def failing_read_bytes(path: Path) -> bytes:
+        if path == locked_signature:
+            raise PermissionError(path)
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", failing_read_bytes)
+    assert (
+        main(
+            ["filter", _ADDRESS, str(workshop), "-v"],
+            client_factory=_factory(["ServerKey"]),
+        )
+        == 0
+    )
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "INFO     > Allowed 0, excluded 2, unverifiable 0" in captured.err
+    assert "Excluded Mod 100 (Unreadable Signature)" in captured.err
+    assert "Excluded Mod 101 (Empty Signature)" in captured.err
+    assert captured.err.count("no readable Key name") == 2
+
+
 def test_filter_scans_workshop_mods_and_game_root_creator_dlcs(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -263,7 +348,7 @@ def test_filter_scans_workshop_mods_and_game_root_creator_dlcs(
         {
             "mod.cpp": 'name = "Ignored Creator DLC";\nappId = 666;\n',
             "addons/test.ebo": b"",
-            "addons/test.ebo.ServerKey.bisign": b"",
+            "addons/test.ebo.ServerKey.bisign": _signature_content("ServerKey"),
         },
     )
     _write_files(
@@ -273,7 +358,7 @@ def test_filter_scans_workshop_mods_and_game_root_creator_dlcs(
                 '//appId = 999;\nname = "Expeditionary";\nappId = 777; // trailing comment\n'
             ),
             "Addons/test.ebo": b"",
-            "Addons/test.ebo.serverkey.BISIGN": b"",
+            "Addons/test.ebo.serverkey.BISIGN": _signature_content("ServerKey"),
         },
     )
     _write_files(
@@ -281,7 +366,7 @@ def test_filter_scans_workshop_mods_and_game_root_creator_dlcs(
         {
             "mod.cpp": "appId = 888;\n",
             "addons/test.ebo": b"",
-            "addons/test.ebo.ServerKey.bisign": b"",
+            "addons/test.ebo.ServerKey.bisign": _signature_content("ServerKey"),
         },
     )
     _write_files(
@@ -289,7 +374,7 @@ def test_filter_scans_workshop_mods_and_game_root_creator_dlcs(
         {
             "mod.cpp": "//appId = 999;\n",
             "addons/test.ebo": b"",
-            "addons/test.ebo.ServerKey.bisign": b"",
+            "addons/test.ebo.ServerKey.bisign": _signature_content("ServerKey"),
         },
     )
     _write(
@@ -371,7 +456,7 @@ def test_filter_deduplicates_across_libraries_and_ignores_repeated_paths(
         {
             "mod.cpp": 'name = "Creator DLC";\nappId = 200;\n',
             "addons/test.ebo": b"",
-            "addons/test.ebo.ServerKey.bisign": b"",
+            "addons/test.ebo.ServerKey.bisign": _signature_content("ServerKey"),
         },
     )
     _write_files(
@@ -420,7 +505,7 @@ def test_filter_rich_output_uses_allowed_subset(
         {
             "mod.cpp": 'name = "Allowed Creator DLC";\nappId = 777;\n',
             "addons/test.ebo": b"",
-            "addons/test.ebo.ServerKey.bisign": b"",
+            "addons/test.ebo.ServerKey.bisign": _signature_content("ServerKey"),
         },
     )
     _write_files(
@@ -428,7 +513,7 @@ def test_filter_rich_output_uses_allowed_subset(
         {
             "meta.cpp": 'name = "Excluded Mod";\n',
             "addons/bad.pbo": b"",
-            "addons/bad.pbo.Other.bisign": b"",
+            "addons/bad.pbo.Other.bisign": _signature_content("Other"),
         },
     )
 
@@ -468,7 +553,7 @@ def test_filter_presets_include_mods_and_omit_creator_dlcs(
         {
             "mod.cpp": 'name = "Allowed Creator DLC";\nappId = 777;\n',
             "addons/test.ebo": b"",
-            "addons/test.ebo.ServerKey.bisign": b"",
+            "addons/test.ebo.ServerKey.bisign": _signature_content("ServerKey"),
         },
     )
 
