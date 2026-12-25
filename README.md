@@ -28,10 +28,12 @@ Launcher presets, and
 >
 > Disclaimer! The source code is vibe coded.
 >
-> I planned out the feature set based on my knowledge of Arma 3 hosting and used
+> I designed these features based on my technical knowledge of Arma 3 and used
 > my [python-template](https://github.com/thegamecracks/python-template) as a
 > baseline for quality assurance, but I did not hand-write the source code or
-> tests.
+> tests. I also don't have the expertise of ~~Dedmen~~ I mean, Bohemia
+> Interactive, to know how the Arma 3 Launcher and Real Virtuality work
+> definitively.
 
 ## Table of contents
 
