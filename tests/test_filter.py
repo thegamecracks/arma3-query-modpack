@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import platform
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
 import pytest
@@ -193,6 +194,7 @@ def test_filter_handles_case_orphans_and_embedded_signature_authority(
 def test_filter_ignores_unreadable_addons_and_signature_files(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Unreadable addon and signature files are skipped or excluded, not fatal."""
     workshop = tmp_path / "workshop"
@@ -214,20 +216,28 @@ def test_filter_ignores_unreadable_addons_and_signature_files(
     )
     locked_signature = workshop / "100" / "addons" / "stray.bisign"
     locked_addons = workshop / "200" / "addons"
-    locked_signature.chmod(0)
-    locked_addons.chmod(0)
+    original_iterdir = Path.iterdir
+    original_read_bytes = Path.read_bytes
 
-    try:
-        assert (
-            main(
-                ["filter", _ADDRESS, str(workshop), "-v"],
-                client_factory=_factory(["ServerKey"]),
-            )
-            == 0
+    def failing_iterdir(path: Path) -> Iterator[Path]:
+        if path == locked_addons:
+            raise PermissionError(path)
+        return original_iterdir(path)
+
+    def failing_read_bytes(path: Path) -> bytes:
+        if path == locked_signature:
+            raise PermissionError(path)
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "iterdir", failing_iterdir)
+    monkeypatch.setattr(Path, "read_bytes", failing_read_bytes)
+    assert (
+        main(
+            ["filter", _ADDRESS, str(workshop), "-v"],
+            client_factory=_factory(["ServerKey"]),
         )
-    finally:
-        locked_signature.chmod(0o644)
-        locked_addons.chmod(0o755)
+        == 0
+    )
 
     captured = capsys.readouterr()
     assert captured.out == ""
@@ -516,6 +526,7 @@ def test_filter_empty_server_signatures_exits_one(
 def test_filter_invalid_paths_exit_before_querying(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Missing, file, and unreadable explicit paths fail before A2S queries."""
     called = False
@@ -538,11 +549,17 @@ def test_filter_invalid_paths_exit_before_querying(
 
     locked = tmp_path / "locked"
     locked.mkdir()
-    locked.chmod(0)
-    try:
-        assert main(["filter", _ADDRESS, str(locked)], client_factory=factory) == 1
-    finally:
-        locked.chmod(0o755)
+    original_scandir = os.scandir
+
+    def failing_scandir(
+        path: str | os.PathLike[str],
+    ) -> Iterator[os.DirEntry[str]]:
+        if Path(path) == locked:
+            raise PermissionError(path)
+        return original_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", failing_scandir)
+    assert main(["filter", _ADDRESS, str(locked)], client_factory=factory) == 1
     assert not called
     assert "Invalid Mod library path" in capsys.readouterr().err
 
