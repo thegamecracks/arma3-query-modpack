@@ -8,8 +8,8 @@ Require uv
 Set Shell "bash"
 Set FontFamily "Cascadia Code"
 Set FontSize 18
-Set Width 990
-Set Height 1000
+Set Columns 77
+Set Rows 40
 Set Theme "Catppuccin Mocha"
 Set Padding 20
 Set TypingSpeed 50ms
