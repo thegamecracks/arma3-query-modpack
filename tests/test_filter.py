@@ -101,7 +101,7 @@ def test_filter_plain_reports_summary_exclusions_and_debug_details(
             "addons/e.pbo": b"",
         },
     )
-    _write(workshop / "700" / "meta.cpp", 'name = "No Addons";\n')
+    _write(workshop / "700" / "meta.cpp", 'name = "No Content";\n')
     _write_files(
         workshop / "800",
         {
@@ -125,15 +125,15 @@ def test_filter_plain_reports_summary_exclusions_and_debug_details(
         f"{200:<10} Beta",
     ]
     assert "INFO     > Allowed 3, excluded 2, unverifiable 1" in captured.err
-    assert "WARNING  > Mod 'Charlie' has addon files but no signature files" in captured.err
+    assert "WARNING  > Mod 'Charlie' has Addon files but no Signature files" in captured.err
     assert "Skipping" in captured.err
     assert "no top-level addons directory" in captured.err
     assert str(workshop / "800") in captured.err
     assert "Excluded Mod 400 (Delta)" in captured.err
-    assert "disallowed key 'Bad'" in captured.err
+    assert "disallowed Key name 'Bad'" in captured.err
     assert "Excluded Mod 500 (Charlie)" in captured.err
     assert "Excluded Mod 600 (Echo)" in captured.err
-    assert "addon file 'e.pbo' has no matching signature file" in captured.err
+    assert "Addon file 'e.pbo' has no matching Signature file" in captured.err
 
 
 def test_filter_handles_case_orphans_and_embedded_signature_authority(
@@ -187,16 +187,16 @@ def test_filter_handles_case_orphans_and_embedded_signature_authority(
     )
     captured = capsys.readouterr()
     assert captured.out == f"{100:<10} Fallback Allowed\n"
-    assert "disallowed key 'Other'" in captured.err
-    assert "no readable key name" in captured.err
+    assert "disallowed Key name 'Other'" in captured.err
+    assert "no readable Key name" in captured.err
 
 
-def test_filter_ignores_unreadable_addons_and_signature_files(
+def test_filter_ignores_unreadable_addon_files_and_signature_files(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Unreadable addon and signature files are skipped or excluded, not fatal."""
+    """Unreadable Addon files and Signature files are excluded, not fatal."""
     workshop = tmp_path / "workshop"
     _write_files(
         workshop / "100",
@@ -210,7 +210,7 @@ def test_filter_ignores_unreadable_addons_and_signature_files(
     _write_files(
         workshop / "200",
         {
-            "meta.cpp": 'name = "Unreadable Addons";\n',
+            "meta.cpp": 'name = "Unreadable Addon Files";\n',
             "addons/a.pbo": b"",
         },
     )
@@ -242,7 +242,7 @@ def test_filter_ignores_unreadable_addons_and_signature_files(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "INFO     > Allowed 0, excluded 1, unverifiable 0" in captured.err
-    assert "no readable key name" in captured.err
+    assert "no readable Key name" in captured.err
     assert "Failed to read directory" in captured.err
 
 
@@ -306,7 +306,7 @@ def test_filter_scans_mixed_metadata_and_creator_dlc_entries(
         },
     )
     _write(
-        library / "EmptyDlc" / "mod.cpp",
+        library / "EmptyCreatorDlc" / "mod.cpp",
         "appId = 555;\n",
     )
 
@@ -377,7 +377,7 @@ def test_filter_deduplicates_across_libraries_and_ignores_repeated_paths(
         },
     )
     _write_files(
-        first / "DLC",
+        first / "CreatorDlc",
         {
             "mod.cpp": 'name = "Creator DLC";\nappId = 200;\n',
             "addons/test.ebo": b"",
@@ -425,9 +425,9 @@ def test_filter_rich_output_uses_allowed_subset(
         },
     )
     _write_files(
-        workshop / "DLC",
+        workshop / "CreatorDlc",
         {
-            "mod.cpp": 'name = "Allowed DLC";\nappId = 777;\n',
+            "mod.cpp": 'name = "Allowed Creator DLC";\nappId = 777;\n',
             "addons/test.ebo": b"",
             "addons/test.ebo.ServerKey.bisign": b"",
         },
@@ -451,7 +451,7 @@ def test_filter_rich_output_uses_allowed_subset(
     captured = capsys.readouterr()
     assert "Warriors Haven Framework Test" in captured.out
     assert "Allowed Mod" in captured.out
-    assert "Allowed DLC" in captured.out
+    assert "Allowed Creator DLC" in captured.out
     assert "Excluded Mod" not in captured.out
     assert "1 mod, 1 DLC, 2 total" in captured.out
 
@@ -472,9 +472,9 @@ def test_filter_presets_include_mods_and_omit_creator_dlcs(
         },
     )
     _write_files(
-        workshop / "DLC",
+        workshop / "CreatorDlc",
         {
-            "mod.cpp": 'name = "Allowed DLC";\nappId = 777;\n',
+            "mod.cpp": 'name = "Allowed Creator DLC";\nappId = 777;\n',
             "addons/test.ebo": b"",
             "addons/test.ebo.ServerKey.bisign": b"",
         },
@@ -489,8 +489,8 @@ def test_filter_presets_include_mods_and_omit_creator_dlcs(
     )
     captured = capsys.readouterr()
     assert "Allowed Mod" in captured.out
-    assert "Allowed DLC" not in captured.out
-    assert "Omitted DLC 777 (Allowed DLC)" in captured.err
+    assert "Allowed Creator DLC" not in captured.out
+    assert "Omitted DLC 777 (Allowed Creator DLC)" in captured.err
 
     if output_format == "a3ulml":
         data = json.loads(captured.out)

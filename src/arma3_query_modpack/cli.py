@@ -445,7 +445,7 @@ def _log_filter_result(result: FilterResult) -> None:
     for excluded_mod in unverifiable:
         entry = excluded_mod.entry
         log.warning(
-            "%s '%s' has addon files but no signature files",
+            "%s '%s' has Addon files but no Signature files",
             _entry_kind(entry),
             entry.name,
         )

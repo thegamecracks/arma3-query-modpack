@@ -115,7 +115,7 @@ def _scan_entry(entry_dir: Path, entry: ModpackEntry) -> _ScannedEntry | None:
     files = tuple(child for child in children if child.is_file())
     addon_files = tuple(child for child in files if child.suffix.casefold() in _ADDON_SUFFIXES)
     if not addon_files:
-        log.debug("Skipping %s with no addon files", entry_dir)
+        log.debug("Skipping %s with no Addon files", entry_dir)
         return None
 
     signature_files = tuple(
@@ -206,9 +206,9 @@ def _has_matching_signature(addon_file: Path, signature_files: Iterable[Path]) -
 def _signature_problem(signature_file: Path, allowed_keys: set[str]) -> str | None:
     key_name = _signature_key_name(signature_file)
     if key_name is None:
-        return f"signature file {signature_file.name!r} has no readable key name"
+        return f"Signature file {signature_file.name!r} has no readable Key name"
     if key_name.casefold() not in allowed_keys:
-        return f"signature file {signature_file.name!r} references disallowed key {key_name!r}"
+        return f"Signature file {signature_file.name!r} references disallowed Key name {key_name!r}"
     return None
 
 
@@ -217,7 +217,7 @@ def _filter_scanned_entry(
     allowed_keys: set[str],
 ) -> ExcludedMod | None:
     reasons = [
-        f"addon file {addon_file.name!r} has no matching signature file"
+        f"Addon file {addon_file.name!r} has no matching Signature file"
         for addon_file in scanned.addon_files
         if not _has_matching_signature(addon_file, scanned.signature_files)
     ]
