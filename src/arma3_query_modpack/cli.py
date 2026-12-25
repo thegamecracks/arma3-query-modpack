@@ -122,11 +122,36 @@ def _parse_timeout(value: str) -> float:
     return timeout
 
 
-def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="arma3-query-modpack",
-        description="Query Arma 3 servers for their modpacks.",
-    )
+_COMMANDS = ("query",)
+_OPTIONS_WITH_VALUE = ("-f", "--format", "--timeout")
+
+
+def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
+    """Move an explicit subcommand first, or treat legacy argv as ``query``."""
+    tokens = list(sys.argv[1:] if argv is None else argv)
+
+    index = 0
+    while index < len(tokens):
+        item = tokens[index]
+
+        if item in _COMMANDS:
+            return [item, *tokens[:index], *tokens[index + 1 :]]
+        if item in ("-h", "--help"):
+            return tokens
+        if item == "--":
+            break
+        if item in _OPTIONS_WITH_VALUE:
+            index += 2
+            continue
+        if item.startswith("-"):
+            index += 1
+            continue
+        break
+
+    return ["query", *tokens]
+
+
+def _add_query_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "address",
         metavar="HOST[:PORT]",
@@ -152,6 +177,23 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="enable DEBUG logging",
     )
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="arma3-query-modpack",
+        description=(
+            "Query Arma 3 servers for their modpacks. "
+            "The legacy HOST[:PORT] form is accepted as an alias for query."
+        ),
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    query_parser = subparsers.add_parser(
+        "query",
+        help="query a server for its modpack",
+        description="Query an Arma 3 server for its modpack.",
+    )
+    _add_query_options(query_parser)
 
     return parser
 
@@ -327,7 +369,7 @@ def main(
 ) -> int:
     """Run the command line interface and return the exit code."""
     parser = _build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(_normalize_argv(argv))
     _setup_logging(verbose=args.verbose)
 
     if resolver is None:

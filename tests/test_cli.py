@@ -615,7 +615,7 @@ def test_ip_literal_skips_srv_lookup_with_debug_log(
     def factory(_host: str, _port: int) -> StubA2S:
         return StubA2S("ia1")
 
-    assert main(["127.0.0.1", "-v"], client_factory=factory, resolver=resolver) == 0
+    assert main(["-v", "127.0.0.1"], client_factory=factory, resolver=resolver) == 0
     assert resolver.calls == []
     err = capsys.readouterr().err
     assert "DEBUG    > Skipping SRV lookup for IP address 127.0.0.1" in err
@@ -829,10 +829,23 @@ def test_srv_resolution_failure_exits_1(
     assert "INFO     > Querying" not in captured.err
 
 
-def test_help_documents_defaults(capsys: pytest.CaptureFixture[str]) -> None:
-    """Help output documents the address form, default format, and timeout."""
+def test_help_lists_subcommands_and_legacy_alias(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Top-level help documents query and the legacy top-level alias."""
     with pytest.raises(SystemExit) as exc_info:
         main(["--help"])
+
+    assert exc_info.value.code == 0
+    out = " ".join(capsys.readouterr().out.split())
+    assert "query" in out
+    assert "legacy HOST[:PORT] form is accepted as an alias for query" in out
+
+
+def test_help_documents_defaults(capsys: pytest.CaptureFixture[str]) -> None:
+    """Query help documents the address form, default format, and timeout."""
+    with pytest.raises(SystemExit) as exc_info:
+        main(["query", "--help"])
 
     assert exc_info.value.code == 0
     out = " ".join(capsys.readouterr().out.split())
@@ -841,6 +854,39 @@ def test_help_documents_defaults(capsys: pytest.CaptureFixture[str]) -> None:
     assert "2303" in out
     assert "default: rich on a TTY, plain otherwise" in out
     assert "default: 3.0" in out
+
+
+def test_double_dash_still_uses_legacy_query_alias(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """An option terminator does not prevent legacy query parsing."""
+    assert main(["--", "arma.thegamecracks.xyz:2303"], client_factory=client_factory) == 0
+    assert capsys.readouterr().out == EXPECTED_ARMA_OUTPUT
+
+
+def test_query_subcommand_matches_legacy_invocation(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The explicit query subcommand and legacy form produce the same output."""
+    assert main(["query", "arma.thegamecracks.xyz:2303"], client_factory=client_factory) == 0
+    query_output = capsys.readouterr()
+    assert main(["arma.thegamecracks.xyz:2303"], client_factory=client_factory) == 0
+    legacy_output = capsys.readouterr()
+    assert query_output.out == legacy_output.out == EXPECTED_ARMA_OUTPUT
+
+
+def test_options_can_precede_query_subcommand(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Shared options are accepted before an explicit subcommand."""
+    assert (
+        main(
+            ["-f", "plain", "--timeout", "5", "query", "arma.thegamecracks.xyz:2303"],
+            client_factory=client_factory,
+        )
+        == 0
+    )
+    assert capsys.readouterr().out == EXPECTED_ARMA_OUTPUT
 
 
 def test_a3ulml_output_matches_complete_preset(
