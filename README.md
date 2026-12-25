@@ -249,12 +249,18 @@ Basically the same as Arma 3 Launcher presets, but for the
 
 ### Running tests
 
-Run the test suite with [pytest](https://docs.pytest.org/en/stable/) and
+Run the test suite with [just](https://just.systems/),
+[pytest](https://docs.pytest.org/en/stable/), and
 [Coverage.py](https://coverage.readthedocs.io/en/latest/):
 
 ```bash
-uv run pytest  # runs --cov by default in [tool.pytest]
+just test       # runs the suite on Python 3.11 through 3.15
+just test 3.12  # runs one version
 ```
+
+Each Python version gets its own environment under `.venvs/`, and `just test`
+installs missing interpreters with uv. `just clean` removes those environments.
+`[tool.pytest]` enables `--cov` by default.
 
 The test suite enforces 100% branch coverage through `[tool.coverage.report]` in
 pyproject.toml. Tests reach application code only through
