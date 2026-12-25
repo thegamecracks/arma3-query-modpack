@@ -43,6 +43,7 @@ Launcher presets, and
   - [Table of contents](#table-of-contents)
   - [Installation](#installation)
   - [Usage](#usage)
+    - [Filtering installed Mods](#filtering-installed-mods)
     - [Unknown mods](#unknown-mods)
     - [Creator DLC](#creator-dlc)
   - [Output formats](#output-formats)
@@ -86,32 +87,35 @@ uv run arma3-query-modpack arma.thegamecracks.xyz
 
 ```py
 $ arma3-query-modpack --help
-usage: arma3-query-modpack [-h] [-f {plain,rich,html,a3ulml}] [--timeout TIMEOUT] [-v] HOST[:PORT]
+usage: arma3-query-modpack [-h] {query,filter} ...
 
-Query Arma 3 servers for their modpacks.
+Query Arma 3 servers for their modpacks. The legacy HOST[:PORT] form is accepted as an alias for
+query.
 
 positional arguments:
-  HOST[:PORT]           server address (if no port, lookup SRV record or default 2303)
+  {query,filter}
+    query         query a server for its modpack
+    filter        filter installed Mods against a server's signatures
 
 options:
-  -h, --help            show this help message and exit
-  -f, --format {plain,rich,html,a3ulml}
-                        output format (default: rich on a TTY, plain otherwise)
-  --timeout TIMEOUT     query timeout in seconds (default: 3.0)
-  -v, --verbose         enable DEBUG logging
+  -h, --help      show this help message and exit
 ```
 
-You can pass host+port to query a specific port, or just the host. The host can
-be an IPv4 address, IPv6 address (pending support in Arma 3), or a domain name.
+Use the `query` subcommand to get a server's modpack:
 
 ```bash
-arma3-query-modpack 127.0.0.1
-arma3-query-modpack 127.0.0.1:2303
-arma3-query-modpack arma.thegamecracks.xyz
-arma3-query-modpack arma.thegamecracks.xyz:2303
-arma3-query-modpack [::1]
-arma3-query-modpack [::1]:2303
+arma3-query-modpack query 127.0.0.1
+arma3-query-modpack query 127.0.0.1:2303
+arma3-query-modpack query arma.thegamecracks.xyz
+arma3-query-modpack query arma.thegamecracks.xyz:2303
+arma3-query-modpack query [::1]
+arma3-query-modpack query [::1]:2303
 ```
+
+The legacy top-level `arma3-query-modpack HOST[:PORT]` form is still accepted as
+an alias for `query`. You can pass host+port to query a specific port, or just
+the host. The host can be an IPv4 address, IPv6 address (pending support in Arma
+3), or a domain name.
 
 > [!NOTE]
 >
@@ -126,7 +130,7 @@ arma3-query-modpack [::1]:2303
 modpacks by redirecting standard output to a file:
 
 ```bash
-$ arma3-query-modpack -f html arma.thegamecracks.xyz > thegamecracks_modpack.html
+$ arma3-query-modpack query -f html arma.thegamecracks.xyz > thegamecracks_modpack.html
 INFO     > Resolved SRV record, using query port 2303
 INFO     > Querying arma.thegamecracks.xyz:2303
 INFO     > Server requires 29 mod entries
@@ -146,6 +150,33 @@ $ head thegamecracks_modpack.html
     <style>
 body {
 ```
+
+### Filtering installed Mods
+
+The `filter` subcommand queries a server and prints only the installed Mods and
+Creator DLCs whose Addon files are signed with a server-allowed Key name:
+
+```bash
+arma3-query-modpack filter arma.thegamecracks.xyz
+arma3-query-modpack filter arma.thegamecracks.xyz ~/.steam/steam/steamapps/workshop/content/107410
+arma3-query-modpack filter arma.thegamecracks.xyz \
+  "$HOME/.steam/steam/steamapps/common/Arma 3" \
+  "$HOME/.steam/steam/steamapps/workshop/content/107410"
+```
+
+With no `MOD_LIBRARY` paths, it uses the default Steam directories on Linux and
+Windows. Explicit paths replace the defaults. Each library is auto-detected as a
+Workshop content directory or an Arma 3 game root. Pass `-v` to see why entries
+were excluded.
+
+The filter is a filename heuristic based on the server's Server signatures. It
+does not compare Mod hashes or verify signatures against local `.bikey` files.
+If the server returns an empty signature list, the command exits with an error
+because Arma 3 also reports an empty list when signature verification is
+disabled or the server exceeds the 255-key protocol limit.
+
+HTML and Arma 3 Unix Launcher presets include only allowed Mods; allowed Creator
+DLCs are omitted and logged like in query mode.
 
 ### Unknown mods
 

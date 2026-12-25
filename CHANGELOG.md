@@ -8,6 +8,13 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- Added the `filter` subcommand to check installed Mods and Creator DLCs against
+  a server's signature allowlist.
+- Added an explicit `query` subcommand; the legacy top-level `HOST[:PORT]`
+  invocation remains supported as an alias.
+
 ## [1.2.0] - 2026-12-25
 
 ### Added
