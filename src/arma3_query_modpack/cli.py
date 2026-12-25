@@ -286,12 +286,13 @@ def _log_filter_result(result: FilterResult) -> None:
     for excluded_mod in (*excluded, *unverifiable):
         entry = excluded_mod.entry
         log.debug(
-            "Excluded %s %d (%s): %s",
+            "Excluded %s %d (%s):",
             _entry_kind(entry),
             entry.steam_id,
             entry.name,
-            "; ".join(excluded_mod.reasons),
         )
+        for reason in excluded_mod.reasons:
+            log.debug("  %s", reason)
 
 
 def _run_filter(
