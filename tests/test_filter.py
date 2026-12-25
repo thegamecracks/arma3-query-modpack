@@ -136,41 +136,32 @@ def test_filter_plain_reports_summary_exclusions_and_debug_details(
     assert "Addon file 'e.pbo' has no matching Signature file" in captured.err
 
 
-def test_filter_handles_case_orphans_and_embedded_signature_authority(
+def test_filter_uses_case_insensitive_pairings_and_ignores_orphans(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Case-insensitive pairings and malformed signature names use fallbacks."""
+    """Case-insensitive pairings are checked and orphan Signature files are ignored."""
     workshop = tmp_path / "workshop"
     _write_files(
         workshop / "100",
         {
-            "meta.cpp": 'name = "Fallback Allowed";\n',
+            "meta.cpp": 'name = "Case Insensitive";\n',
             "Addons/main.PBO": b"",
             "Addons/main.pbo.serverkey.BISIGN": b"",
-            "Addons/stray.bisign": _signature_content("SERVERKEY"),
+            "Addons/stray.bisign": _signature_content("Other"),
         },
     )
     _write_files(
         workshop / "101",
         {
-            "meta.cpp": 'name = "Orphan Disallowed";\n',
-            "addons/a.pbo": b"",
-            "addons/a.pbo.ServerKey.bisign": b"",
-            "addons/stray.bisign": _signature_content("Other"),
-        },
-    )
-    _write_files(
-        workshop / "102",
-        {
-            "meta.cpp": 'name = "Empty Embedded";\n',
+            "meta.cpp": 'name = "Empty Embedded Orphan";\n',
             "addons/a.pbo": b"",
             "addons/a.pbo.ServerKey.bisign": b"",
             "addons/stray.bisign": b"",
         },
     )
     _write_files(
-        workshop / "103",
+        workshop / "102",
         {
             "meta.cpp": 'name = "Empty Key Name";\n',
             "addons/emptykey.pbo": b"",
@@ -186,51 +177,39 @@ def test_filter_handles_case_orphans_and_embedded_signature_authority(
         == 0
     )
     captured = capsys.readouterr()
-    assert captured.out == f"{100:<10} Fallback Allowed\n"
-    assert "disallowed Key name 'Other'" in captured.err
-    assert "no readable Key name" in captured.err
+    assert captured.out.splitlines() == [
+        f"{100:<10} Case Insensitive",
+        f"{101:<10} Empty Embedded Orphan",
+    ]
+    assert "Excluded Mod 102 (Empty Key Name)" in captured.err
+    assert "Addon file 'emptykey.pbo' has no matching Signature file" in captured.err
+    assert "disallowed Key name 'Other'" not in captured.err
+    assert "no readable Key name" not in captured.err
 
 
-def test_filter_ignores_unreadable_addon_files_and_signature_files(
+def test_filter_skips_unreadable_addons_directories(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Unreadable Addon files and Signature files are excluded, not fatal."""
+    """Unreadable addons directories are skipped, not fatal."""
     workshop = tmp_path / "workshop"
     _write_files(
         workshop / "100",
-        {
-            "meta.cpp": 'name = "Unreadable Signature";\n',
-            "addons/a.pbo": b"",
-            "addons/a.pbo.ServerKey.bisign": b"",
-            "addons/stray.bisign": b"unused",
-        },
-    )
-    _write_files(
-        workshop / "200",
         {
             "meta.cpp": 'name = "Unreadable Addon Files";\n',
             "addons/a.pbo": b"",
         },
     )
-    locked_signature = workshop / "100" / "addons" / "stray.bisign"
-    locked_addons = workshop / "200" / "addons"
+    locked_addons = workshop / "100" / "addons"
     original_iterdir = Path.iterdir
-    original_read_bytes = Path.read_bytes
 
     def failing_iterdir(path: Path) -> Iterator[Path]:
         if path == locked_addons:
             raise PermissionError(path)
         return original_iterdir(path)
 
-    def failing_read_bytes(path: Path) -> bytes:
-        if path == locked_signature:
-            raise PermissionError(path)
-        return original_read_bytes(path)
-
     monkeypatch.setattr(Path, "iterdir", failing_iterdir)
-    monkeypatch.setattr(Path, "read_bytes", failing_read_bytes)
     assert (
         main(
             ["filter", _ADDRESS, str(workshop), "-v"],
@@ -241,8 +220,7 @@ def test_filter_ignores_unreadable_addon_files_and_signature_files(
 
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert "INFO     > Allowed 0, excluded 1, unverifiable 0" in captured.err
-    assert "no readable Key name" in captured.err
+    assert "INFO     > Allowed 0, excluded 0, unverifiable 0" in captured.err
     assert "Failed to read directory" in captured.err
 
 

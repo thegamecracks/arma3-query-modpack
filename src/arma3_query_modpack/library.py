@@ -31,7 +31,6 @@ log = logging.getLogger(__name__)
 
 _APP_ID_RE = re.compile(r"^appId\s*=\s*(\d+);", re.MULTILINE)
 _NAME_RE = re.compile(r'^name\s*=\s*"(.+?)";', re.MULTILINE)
-_BISIGN_KEY_RE = re.compile(r"\.(?:pbo|ebo)\.(.+)\.bisign$", re.IGNORECASE)
 
 _ADDON_SUFFIXES = frozenset({".pbo", ".ebo"})
 _SIGNATURE_SUFFIX = ".bisign"
@@ -260,41 +259,30 @@ def _entry_key(entry: ModpackEntry) -> tuple[type[ModpackEntry], int]:
     return (type(entry), entry.steam_id)
 
 
-def _signature_key_name(signature_file: Path) -> str | None:
-    match = _BISIGN_KEY_RE.search(signature_file.name)
-    if match is not None:
-        return match.group(1)
-
-    try:
-        data = signature_file.read_bytes()
-    except OSError:
-        return None
-
-    authority = data.split(b"\x00", 1)[0]
-    if not authority:
-        return None
-    return authority.decode("utf-8", errors="replace")
-
-
-def _has_matching_signature(addon_file: Path, signature_files: Iterable[Path]) -> bool:
-    addon_name = addon_file.name.casefold()
-    prefix = addon_name + "."
+def _matching_signatures(
+    addon_file: Path,
+    signature_files: Iterable[Path],
+) -> tuple[tuple[Path, str], ...]:
+    addon_prefix = addon_file.name.casefold() + "."
+    matches: list[tuple[Path, str]] = []
 
     for signature_file in signature_files:
-        signature_name = signature_file.name.casefold()
-        if not signature_name.startswith(prefix):
+        signature_name = signature_file.name
+        if not signature_name.casefold().startswith(addon_prefix):
             continue
-        key_name = signature_name[len(prefix) : -len(_SIGNATURE_SUFFIX)]
+
+        key_name = signature_name[len(addon_prefix) : -len(_SIGNATURE_SUFFIX)]
         if key_name:
-            return True
+            matches.append((signature_file, key_name))
 
-    return False
+    return tuple(matches)
 
 
-def _signature_problem(signature_file: Path, allowed_keys: set[str]) -> str | None:
-    key_name = _signature_key_name(signature_file)
-    if key_name is None:
-        return f"Signature file {signature_file.name!r} has no readable Key name"
+def _signature_problem(
+    signature_file: Path,
+    key_name: str,
+    allowed_keys: set[str],
+) -> str | None:
     if key_name.casefold() not in allowed_keys:
         return f"Signature file {signature_file.name!r} references disallowed Key name {key_name!r}"
     return None
@@ -304,16 +292,19 @@ def _filter_scanned_entry(
     scanned: _ScannedEntry,
     allowed_keys: set[str],
 ) -> ExcludedMod | None:
-    reasons = [
-        f"Addon file {addon_file.name!r} has no matching Signature file"
-        for addon_file in scanned.addon_files
-        if not _has_matching_signature(addon_file, scanned.signature_files)
-    ]
-    reasons.extend(
-        problem
-        for signature_file in scanned.signature_files
-        if (problem := _signature_problem(signature_file, allowed_keys)) is not None
-    )
+    reasons: list[str] = []
+
+    for addon_file in scanned.addon_files:
+        matching_signatures = _matching_signatures(addon_file, scanned.signature_files)
+        if not matching_signatures:
+            reasons.append(f"Addon file {addon_file.name!r} has no matching Signature file")
+            continue
+
+        reasons.extend(
+            problem
+            for signature_file, key_name in matching_signatures
+            if (problem := _signature_problem(signature_file, key_name, allowed_keys)) is not None
+        )
 
     if not reasons:
         return None
