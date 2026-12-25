@@ -1,5 +1,12 @@
 {
   "skills": {
+    "changelog-cli": {
+      "commit": "a7007c1be63f4e67c65490e2dac1f36adc617d63",
+      "computedHash": "960f5117a61dca1bf9d0dc0b05566f815d4677d938f907ebd6a2a811785945ad",
+      "skillPath": "stow/.pi/agent/skills/changelog-cli/SKILL.md",
+      "source": "thegamecracks/dotfiles-public",
+      "sourceType": "github"
+    },
     "codebase-design": {
       "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
       "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
