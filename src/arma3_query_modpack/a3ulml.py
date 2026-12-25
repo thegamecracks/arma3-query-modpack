@@ -7,7 +7,6 @@ from collections.abc import Generator, Iterable
 from dataclasses import asdict, dataclass
 
 from .modpack import CreatorDlc, Modpack, ModpackEntry
-from .report import OmittedCreatorDlc, OmittedEntry, OmittedMod
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -31,7 +30,7 @@ class A3ulmlPreset:
     """Serialized Arma 3 Unix Launcher preset and omitted entries in server order."""
 
     content: str
-    omitted: tuple[OmittedEntry, ...]
+    omitted: tuple[ModpackEntry, ...]
 
 
 def _iter_mods(entries: Iterable[ModpackEntry]) -> Generator[A3ulmlMod]:
@@ -48,12 +47,10 @@ def _iter_mods(entries: Iterable[ModpackEntry]) -> Generator[A3ulmlMod]:
 
 def _iter_omitted_entries(
     entries: Iterable[ModpackEntry],
-) -> Generator[OmittedEntry]:
+) -> Generator[ModpackEntry]:
     for entry in entries:
-        if isinstance(entry, CreatorDlc):
-            yield OmittedCreatorDlc(steam_id=entry.steam_id, name=entry.name)
-        elif not entry.has_workshop_id:
-            yield OmittedMod(name=entry.name)
+        if isinstance(entry, CreatorDlc) or not entry.has_workshop_id:
+            yield entry
 
 
 def format_a3ulml(modpack: Modpack) -> A3ulmlPreset:

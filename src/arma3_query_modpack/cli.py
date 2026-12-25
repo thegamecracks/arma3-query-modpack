@@ -28,8 +28,8 @@ from .a3ulml import A3ulmlPreset, format_a3ulml
 from .address import Address, AddressError, ResolutionError, ResolvedAddress, Resolver
 from .html_preset import HtmlPreset, format_html_preset
 from .library import FilterResult, default_mod_library_paths, filter_mod_libraries
-from .modpack import CreatorDlc, Mod, Modpack
-from .report import OmittedEntry, log_omitted, log_undefined_steam_ids
+from .modpack import CreatorDlc, Mod, Modpack, ModpackEntry
+from .report import log_omitted, log_undefined_steam_ids
 from .steam import creator_dlc_url, workshop_url
 
 if TYPE_CHECKING:
@@ -499,7 +499,7 @@ def _log_filter_result(result: FilterResult) -> None:
 def _build_preset(
     modpack: Modpack,
     output_format: str,
-) -> tuple[HtmlPreset | A3ulmlPreset | None, tuple[OmittedEntry, ...]]:
+) -> tuple[HtmlPreset | A3ulmlPreset | None, tuple[ModpackEntry, ...]]:
     if output_format == "html":
         preset: HtmlPreset | A3ulmlPreset = format_html_preset(modpack)
     elif output_format == "a3ulml":

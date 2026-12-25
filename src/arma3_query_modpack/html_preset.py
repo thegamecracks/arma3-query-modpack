@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from xml.sax.saxutils import escape
 
 from .modpack import CreatorDlc, Modpack, ModpackEntry
-from .report import OmittedCreatorDlc, OmittedEntry
 from .steam import workshop_url
 
 _IMPORT_NOTE = (
@@ -143,7 +142,7 @@ class HtmlPreset:
     """Rendered Arma 3 Launcher HTML preset and omitted entries in server order."""
 
     content: str
-    omitted: tuple[OmittedEntry, ...]
+    omitted: tuple[ModpackEntry, ...]
 
 
 def _iter_rows(entries: Iterable[ModpackEntry]) -> Generator[str]:
@@ -165,10 +164,10 @@ def _iter_rows(entries: Iterable[ModpackEntry]) -> Generator[str]:
 
 def _iter_omitted_entries(
     entries: Iterable[ModpackEntry],
-) -> Generator[OmittedEntry]:
+) -> Generator[ModpackEntry]:
     for entry in entries:
         if isinstance(entry, CreatorDlc):
-            yield OmittedCreatorDlc(steam_id=entry.steam_id, name=entry.name)
+            yield entry
 
 
 def format_html_preset(modpack: Modpack) -> HtmlPreset:
