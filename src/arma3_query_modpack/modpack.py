@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeAlias
 
 if TYPE_CHECKING:
     from little_a2s import Arma3Rules
@@ -29,7 +29,7 @@ class CreatorDlc:
     steam_id: int
 
 
-type ModpackEntry = Mod | CreatorDlc
+ModpackEntry: TypeAlias = Mod | CreatorDlc
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

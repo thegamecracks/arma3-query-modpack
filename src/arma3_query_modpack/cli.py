@@ -9,7 +9,7 @@ import math
 import sys
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol, Self, cast
+from typing import TYPE_CHECKING, Protocol, Self, TypeAlias, cast
 
 from dns.asyncresolver import Resolver as _DnsResolver
 from little_a2s import Arma3Rules, AsyncA2S
@@ -94,7 +94,7 @@ class _A2SClient(Protocol):
     async def rules(self) -> ClientEventRules: ...
 
 
-type _ClientFactory = Callable[[str, int], _A2SClient]
+_ClientFactory: TypeAlias = Callable[[str, int], _A2SClient]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

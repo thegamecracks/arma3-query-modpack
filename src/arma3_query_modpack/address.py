@@ -99,7 +99,7 @@ class Address:
 
         try:
             answers = await resolver.resolve(qname, "SRV", lifetime=_DNS_TIMEOUT)
-        except NXDOMAIN, NoAnswer:
+        except (NXDOMAIN, NoAnswer):
             return _assume_default_port(self.host)
 
         records = list(answers)

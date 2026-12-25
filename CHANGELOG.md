@@ -11,6 +11,8 @@ and this project adheres to
 ### Changed
 
 - Replaced pydantic with the standard library to reduce install size.
+- Lowered the minimum supported Python version from 3.14 to 3.11.
+- Added support for Python 3.12, 3.13, and 3.15.
 
 ## [1.1.1] - 2026-12-24
 

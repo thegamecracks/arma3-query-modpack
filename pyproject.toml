@@ -17,7 +17,11 @@ classifiers = [
     "Intended Audience :: End Users/Desktop",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Games/Entertainment",
     "Topic :: Games/Entertainment :: First Person Shooters",
     "Topic :: Games/Entertainment :: Simulation",
@@ -25,7 +29,7 @@ classifiers = [
     "Topic :: Internet :: Name Service (DNS)",
     "Typing :: Typed",
 ]
-requires-python = ">=3.14"
+requires-python = ">=3.11"
 dependencies = [
     "dnspython>=2.9.2",
     "little-a2s>=0.7.3",
@@ -61,6 +65,7 @@ addopts = ["--cov"]
 # https://docs.astral.sh/ruff/configuration/
 [tool.ruff]
 line-length = 100
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["ALL"]
@@ -147,6 +152,10 @@ names = [
     "zizmor",
 ]
 whole-words = true
+
+# https://docs.astral.sh/ty/reference/configuration/
+[tool.ty.environment]
+python-version = "3.11"
 
 # https://docs.astral.sh/uv/reference/settings/
 [tool.uv]

@@ -6,7 +6,7 @@ import logging
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeAlias
 
 from .dlc import resolve_dlc_name
 from .modpack import CreatorDlc
@@ -39,7 +39,7 @@ class OmittedMod:
     name: str
 
 
-type OmittedEntry = OmittedCreatorDlc | OmittedMod
+OmittedEntry: TypeAlias = OmittedCreatorDlc | OmittedMod
 
 
 def log_undefined_steam_ids(

@@ -58,7 +58,7 @@ Launcher presets, and
 
 ## Installation
 
-Python 3.14 is required. You can install the CLI with pip,
+Python 3.11 or newer is required. You can install the CLI with pip,
 [pipx](https://pipx.pypa.io/stable/tutorial/getting-started.html), or
 [uv](https://docs.astral.sh/uv/guides/tools/):
 
