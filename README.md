@@ -24,6 +24,9 @@ Launcher presets, and
 
 ![arma3-query-modpack demo](https://raw.githubusercontent.com/thegamecracks/arma3-query-modpack/refs/heads/main/docs/demo.gif)
 
+It can also create modpacks from your installed mods filtered to ones allowed on
+a given server (see [Filtering installed Mods](#filtering-installed-mods)).
+
 > [!CAUTION]
 >
 > Disclaimer! The source code is vibe coded.
@@ -112,10 +115,10 @@ arma3-query-modpack query [::1]
 arma3-query-modpack query [::1]:2303
 ```
 
-The legacy top-level `arma3-query-modpack HOST[:PORT]` form is still accepted as
-an alias for `query`. You can pass host+port to query a specific port, or just
-the host. The host can be an IPv4 address, IPv6 address (pending support in Arma
-3), or a domain name.
+You can pass host+port to query a specific port, or just the host. The host can
+be an IPv4 address, IPv6 address (pending support in Arma 3), or a domain name.
+
+`arma3-query-modpack HOST[:PORT]` is accepted as an alias for `query`.
 
 > [!NOTE]
 >
@@ -153,30 +156,48 @@ body {
 
 ### Filtering installed Mods
 
-The `filter` subcommand queries a server and prints only the installed Mods and
-Creator DLCs whose Addon files are signed with a server-allowed Key name:
+The `filter` subcommand lets you query a server and return every installed mod
+and CDLC you have that will (likely) be accepted:
 
 ```bash
 arma3-query-modpack filter arma.thegamecracks.xyz
 arma3-query-modpack filter arma.thegamecracks.xyz ~/.steam/steam/steamapps/workshop/content/107410
 arma3-query-modpack filter arma.thegamecracks.xyz \
-  "$HOME/.steam/steam/steamapps/common/Arma 3" \
-  "$HOME/.steam/steam/steamapps/workshop/content/107410"
+  ~/.steam/steam/steamapps/common/Arma\ 3 \
+  ~/.steam/steam/steamapps/workshop/content/107410
 ```
 
-With no `MOD_LIBRARY` paths, it uses the default Steam directories on Linux and
-Windows. Explicit paths replace the defaults. Each library is auto-detected as a
-Workshop content directory or an Arma 3 game root. Pass `-v` to see why entries
-were excluded.
+On Linux, the default paths are the two listed above. On Windows, it's:
 
-The filter is a filename heuristic based on the server's Server signatures. It
-does not compare Mod hashes or verify signatures against local `.bikey` files.
-If the server returns an empty signature list, the command exits with an error
-because Arma 3 also reports an empty list when signature verification is
-disabled or the server exceeds the 255-key protocol limit.
+- `C:\Program Files (x86)\Steam\steamapps\common\Arma 3`
+- `C:\Program Files (x86)\Steam\steamapps\workshop\content\107410`
 
-HTML and Arma 3 Unix Launcher presets include only allowed Mods; allowed Creator
-DLCs are omitted and logged like in query mode.
+I tried approximating the same signature heuristic that the Arma 3 Launcher
+uses. Basically, the
+[Server Browser Protocol](https://community.bistudio.com/wiki/Arma_3:_ServerBrowserProtocol3)
+returns a list of `.bikey` files that the server has installed (I think
+technically they're the keys' authorities, not literal filenames). Every mod has
+`.pbo` addon files (`.ebo` for CDLC), and each one can be signed by a private
+key to produce a `.bisign` signature embedding the public key.
+
+For each mod this CLI discovers, it makes sure every addon has an accompanying
+`.bisign` signature, and the authority inside that signature must match one of
+the authorities reported by the server. If any addon doesn't satisfy this, it
+almost definitely won't be allowed by the server. If it does satisfy all, then
+it _probably_ will be allowed, although we can't guarantee it since we're not
+truly verifying the signatures.
+
+It's possible some mods may be signed by two distinct private keys that
+incorrectly reuse the same authority name, in which case I believe the Arma 3
+Launcher would also report those as false positives (i.e. it thinks the mod is
+allowed when it's really not). SNMods is one example IIRC.
+
+Required mods get additional checksums that the Arma 3 Launcher can validate
+alongside signature authorities, but this CLI doesn't do that.
+
+If the server returns an empty signature list, the `filter` command will exit
+with an error because it means either the server has signature verification
+disabled, or the server exceeded the 255-key protocol limit (Arma 3 v2.22).
 
 ### Unknown mods
 
