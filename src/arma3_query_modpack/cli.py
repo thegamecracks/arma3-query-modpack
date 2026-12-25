@@ -9,7 +9,7 @@ import math
 import os
 import platform
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, Self, TypeAlias, cast
@@ -460,6 +460,39 @@ def _log_filter_result(result: FilterResult) -> None:
         )
 
 
+def _build_preset(
+    modpack: Modpack,
+    output_format: str,
+) -> tuple[HtmlPreset | A3ulmlPreset | None, tuple[OmittedEntry, ...]]:
+    if output_format == "html":
+        preset: HtmlPreset | A3ulmlPreset = format_html_preset(modpack)
+    elif output_format == "a3ulml":
+        preset = format_a3ulml(modpack)
+    else:
+        return None, ()
+    return preset, preset.omitted
+
+
+def _emit_modpack_output(
+    output_format: str,
+    info: ClientEventInfo | None,
+    modpack: Modpack,
+    preset: HtmlPreset | A3ulmlPreset | None,
+) -> None:
+    if output_format == "plain":
+        output = _format_plain(modpack)
+        if output:
+            print(output, end="", flush=True)
+    elif output_format == "rich":
+        assert info is not None
+        Console().print(_format_rich(info, modpack))
+    else:
+        assert preset is not None
+        syntax = "html" if output_format == "html" else "json"
+        _emit_preset(preset.content, syntax)
+        log_omitted(preset.omitted)
+
+
 def _run_filter(
     args: argparse.Namespace,
     output_format: str,
@@ -493,30 +526,10 @@ def _run_filter(
 
     result = filter_mod_libraries(library_paths, rules.signatures)
     modpack = Modpack(entries=result.allowed)
-    preset: HtmlPreset | A3ulmlPreset | None = None
-    omitted: Iterable[OmittedEntry] = ()
-
-    if output_format == "html":
-        preset = format_html_preset(modpack)
-        omitted = preset.omitted
-    elif output_format == "a3ulml":
-        preset = format_a3ulml(modpack)
-        omitted = preset.omitted
+    preset, _ = _build_preset(modpack, output_format)
 
     _log_filter_result(result)
-
-    if output_format == "plain":
-        output = _format_plain(modpack)
-        if output:
-            print(output, end="", flush=True)
-    elif output_format == "rich":
-        assert query.info is not None
-        Console().print(_format_rich(query.info, modpack))
-    else:
-        assert preset is not None
-        syntax = "html" if output_format == "html" else "json"
-        _emit_preset(preset.content, syntax)
-        log_omitted(omitted)
+    _emit_modpack_output(output_format, query.info, modpack, preset)
 
     return 0
 
@@ -555,15 +568,7 @@ def main(
 
     rules = query.rules
     modpack = Modpack.from_rules(rules)
-    preset: HtmlPreset | A3ulmlPreset | None = None
-    omitted: Iterable[OmittedEntry] = ()
-
-    if output_format == "html":
-        preset = format_html_preset(modpack)
-        omitted = preset.omitted
-    elif output_format == "a3ulml":
-        preset = format_a3ulml(modpack)
-        omitted = preset.omitted
+    preset, omitted = _build_preset(modpack, output_format)
 
     log_undefined_steam_ids(modpack, omitted)
     if rules.mods:
@@ -571,18 +576,6 @@ def main(
     else:
         log.info("Server requires no mods")
 
-    if output_format == "plain":
-        output = _format_plain(modpack)
-
-        if output:
-            print(output, end="", flush=True)
-    elif output_format == "rich":
-        assert query.info is not None
-        Console().print(_format_rich(query.info, modpack))
-    else:
-        assert preset is not None
-        syntax = "html" if output_format == "html" else "json"
-        _emit_preset(preset.content, syntax)
-        log_omitted(omitted)
+    _emit_modpack_output(output_format, query.info, modpack, preset)
 
     return 0
