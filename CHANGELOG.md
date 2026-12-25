@@ -10,9 +10,10 @@ and this project adheres to
 
 ### Added
 
-- Added `just test` to run the test suite across Python 3.11 through 3.15.
-- Added `just release` to bump the version, update the changelog, commit, and
-  tag a new release, then print the commands to push it.
+- (dev-only) Added `just test` to run the test suite across Python 3.11 through
+  3.15.
+- (dev-only) Added `just release` to bump the version, update the changelog,
+  commit, and tag a new release, then print the commands to push it.
 
 ### Changed
 
