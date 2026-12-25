@@ -882,6 +882,32 @@ def test_a3ulml_output_matches_complete_preset(
     assert "INFO     > Server requires 2 mod entries" in captured.err
 
 
+def test_a3ulml_output_preserves_unicode_and_escapes_quotes(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Mod names keep raw unicode while JSON metacharacters stay escaped."""
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    rules = rules_with_entries([(450814997, False, 'Café "Mod"')])
+
+    def factory(_host: str, _port: int) -> StubA2S:
+        return StubA2S("arma", rules=rules)
+
+    assert main(["arma.thegamecracks.xyz:2303", "-f", "a3ulml"], client_factory=factory) == 0
+    captured = capsys.readouterr()
+    assert captured.out == (
+        "{\n"
+        '    "mods": [\n'
+        "        {\n"
+        '            "enabled": true,\n'
+        '            "name": "Café \\"Mod\\"",\n'
+        '            "path": "450814997"\n'
+        "        }\n"
+        "    ]\n"
+        "}\n"
+    )
+
+
 def test_a3ulml_sorts_mods_case_insensitively_by_raw_name(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
