@@ -246,14 +246,15 @@ def test_filter_ignores_unreadable_addon_files_and_signature_files(
     assert "Failed to read directory" in captured.err
 
 
-def test_filter_scans_mixed_metadata_and_creator_dlc_entries(
+def test_filter_scans_workshop_mods_and_game_root_creator_dlcs(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Workshop Mods and game-root Creator DLCs are auto-detected by content."""
-    library = tmp_path / "library"
+    """Each library is classified once and ignores children of the other kind."""
+    workshop = tmp_path / "workshop"
+    game_root = tmp_path / "Arma 3"
     _write_files(
-        library / "100",
+        workshop / "100",
         {
             "meta.cpp": 'name = "Meta Name";\n',
             "mod.cpp": 'name = "Mod Name";\n',
@@ -261,18 +262,18 @@ def test_filter_scans_mixed_metadata_and_creator_dlc_entries(
         },
     )
     _write_files(
-        library / "101",
+        workshop / "101",
         {
             "mod.cpp": 'name="Tolerant"; // trailing comment\n',
             **_allowed_signature(),
         },
     )
     _write_files(
-        library / "102",
+        workshop / "102",
         _allowed_signature(),
     )
     _write_files(
-        library / "103",
+        workshop / "103",
         {
             "meta.cpp": 'name = "";\n',
             "mod.cpp": 'name = "Empty Meta Fallback";\n',
@@ -280,7 +281,15 @@ def test_filter_scans_mixed_metadata_and_creator_dlc_entries(
         },
     )
     _write_files(
-        library / "EF",
+        workshop / "IgnoredCreatorDlc",
+        {
+            "mod.cpp": 'name = "Ignored Creator DLC";\nappId = 666;\n',
+            "addons/test.ebo": b"",
+            "addons/test.ebo.ServerKey.bisign": b"",
+        },
+    )
+    _write_files(
+        game_root / "EF",
         {
             "mod.cpp": (
                 '//appId = 999;\nname = "Expeditionary";\nappId = 777; // trailing comment\n'
@@ -290,7 +299,7 @@ def test_filter_scans_mixed_metadata_and_creator_dlc_entries(
         },
     )
     _write_files(
-        library / "NoName",
+        game_root / "NoName",
         {
             "mod.cpp": "appId = 888;\n",
             "addons/test.ebo": b"",
@@ -298,7 +307,7 @@ def test_filter_scans_mixed_metadata_and_creator_dlc_entries(
         },
     )
     _write_files(
-        library / "Commented",
+        game_root / "Commented",
         {
             "mod.cpp": "//appId = 999;\n",
             "addons/test.ebo": b"",
@@ -306,13 +315,15 @@ def test_filter_scans_mixed_metadata_and_creator_dlc_entries(
         },
     )
     _write(
-        library / "EmptyCreatorDlc" / "mod.cpp",
+        game_root / "EmptyCreatorDlc" / "mod.cpp",
         "appId = 555;\n",
     )
+    _write(game_root / "unrelated.txt", b"")
+    _write(game_root / "Unrelated" / "readme.txt", b"")
 
     assert (
         main(
-            ["filter", _ADDRESS, str(library)],
+            ["filter", _ADDRESS, str(workshop), str(game_root)],
             client_factory=_factory(["ServerKey"]),
         )
         == 0
@@ -361,6 +372,7 @@ def test_filter_deduplicates_across_libraries_and_ignores_repeated_paths(
     """The first entry for a kind and Steam ID wins across libraries."""
     first = tmp_path / "first"
     second = tmp_path / "second"
+    game_root = tmp_path / "game_root"
     _write_files(
         first / "100",
         {
@@ -377,7 +389,7 @@ def test_filter_deduplicates_across_libraries_and_ignores_repeated_paths(
         },
     )
     _write_files(
-        first / "CreatorDlc",
+        game_root / "CreatorDlc",
         {
             "mod.cpp": 'name = "Creator DLC";\nappId = 200;\n',
             "addons/test.ebo": b"",
@@ -394,7 +406,7 @@ def test_filter_deduplicates_across_libraries_and_ignores_repeated_paths(
 
     assert (
         main(
-            ["filter", _ADDRESS, str(first), str(first), str(second), "-v"],
+            ["filter", _ADDRESS, str(first), str(first), str(second), str(game_root), "-v"],
             client_factory=_factory(["ServerKey"]),
         )
         == 0
@@ -417,6 +429,7 @@ def test_filter_rich_output_uses_allowed_subset(
     """Rich output titles the server and captions only allowed entries."""
     monkeypatch.setenv("COLUMNS", "120")
     workshop = tmp_path / "workshop"
+    game_root = tmp_path / "game_root"
     _write_files(
         workshop / "100",
         {
@@ -425,7 +438,7 @@ def test_filter_rich_output_uses_allowed_subset(
         },
     )
     _write_files(
-        workshop / "CreatorDlc",
+        game_root / "CreatorDlc",
         {
             "mod.cpp": 'name = "Allowed Creator DLC";\nappId = 777;\n',
             "addons/test.ebo": b"",
@@ -443,7 +456,7 @@ def test_filter_rich_output_uses_allowed_subset(
 
     assert (
         main(
-            ["filter", _ADDRESS, str(workshop), "-f", "rich"],
+            ["filter", _ADDRESS, str(workshop), str(game_root), "-f", "rich"],
             client_factory=_factory(["ServerKey"]),
         )
         == 0
@@ -464,6 +477,7 @@ def test_filter_presets_include_mods_and_omit_creator_dlcs(
 ) -> None:
     """Preset formats omit Creator DLCs while logging them like query mode."""
     workshop = tmp_path / "workshop"
+    game_root = tmp_path / "game_root"
     _write_files(
         workshop / "100",
         {
@@ -472,7 +486,7 @@ def test_filter_presets_include_mods_and_omit_creator_dlcs(
         },
     )
     _write_files(
-        workshop / "CreatorDlc",
+        game_root / "CreatorDlc",
         {
             "mod.cpp": 'name = "Allowed Creator DLC";\nappId = 777;\n',
             "addons/test.ebo": b"",
@@ -482,7 +496,7 @@ def test_filter_presets_include_mods_and_omit_creator_dlcs(
 
     assert (
         main(
-            ["filter", _ADDRESS, str(workshop), "-f", output_format],
+            ["filter", _ADDRESS, str(workshop), str(game_root), "-f", output_format],
             client_factory=_factory(["ServerKey"]),
         )
         == 0

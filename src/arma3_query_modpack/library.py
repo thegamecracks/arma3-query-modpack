@@ -149,16 +149,20 @@ def _scan_creator_dlc(entry_dir: Path, app_id: int) -> _ScannedEntry | None:
 
 
 def _iter_library_entries(library: Path) -> Iterator[_ScannedEntry]:
-    for child in _safe_iterdir(library):
-        if not child.is_dir():
-            continue
+    """Scan a library as Workshop content if it has numeric children, else game root."""
+    children = tuple(child for child in _safe_iterdir(library) if child.is_dir())
+    workshop_children = tuple(
+        child for child in children if child.name.isascii() and child.name.isdigit()
+    )
 
-        if child.name.isascii() and child.name.isdigit():
+    if workshop_children:
+        for child in workshop_children:
             scanned = _scan_mod(child, int(child.name))
             if scanned is not None:
                 yield scanned
-            continue
+        return
 
+    for child in children:
         raw_app_id = _read_assignment(child / "mod.cpp", _APP_ID_RE)
         if raw_app_id is None:
             continue
