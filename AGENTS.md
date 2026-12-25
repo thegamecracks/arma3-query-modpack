@@ -36,5 +36,6 @@ When making user-visible changes, add an entry under `[Unreleased]` in
 When finishing any change, stage new files before running pre-commit hooks, then
 run `prek run -q --all-files`. If hooks modify files, run it again, then stage
 all changes before committing. When finishing a Python change, also run
-`uv run pytest -q --tb=short`. When finishing an issue, end the final commit
-message body with a closing keyword such as `Closes #N`.
+`uv run pytest -q --tb=short`. When finishing an issue, include a closing
+keyword such as `Closes #N` in the commit message body of the primary
+implementation commit; follow-up fix commits do not need to repeat it.
