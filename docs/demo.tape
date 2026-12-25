@@ -7,7 +7,7 @@ Require uv
 
 Set Shell "bash"
 Set FontFamily "Cascadia Code"
-Set FontSize 18
+Set FontSize 24
 Set Columns 73
 Set Rows 40
 Set Theme "Catppuccin Mocha"
