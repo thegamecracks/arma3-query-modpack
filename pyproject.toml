@@ -127,6 +127,9 @@ exclude = [
 ]
 respect-gitignore = true
 
+[tool.rumdl.per-file-ignores]
+"CHANGELOG.md" = ["MD013"]
+
 [tool.rumdl.MD013]
 code-blocks = false
 tables = false
