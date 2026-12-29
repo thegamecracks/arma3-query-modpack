@@ -10,24 +10,20 @@ and this project adheres to
 
 ### Changed
 
-- `-v`/`--verbose` now enables DEBUG logging only for this package; pass `-vv`
-  to enable DEBUG logging globally.
+- `-v`/`--verbose` now enables DEBUG logging only for this package; pass `-vv` to enable DEBUG logging globally.
 
 ## [1.3.0] - 2026-12-25
 
 ### Added
 
-- Added the `filter` subcommand to check installed Mods and Creator DLCs against
-  a server's signature allowlist.
-- Added an explicit `query` subcommand; the legacy top-level `HOST[:PORT]`
-  invocation remains supported as an alias.
+- Added the `filter` subcommand to check installed Mods and Creator DLCs against a server's signature allowlist.
+- Added an explicit `query` subcommand; the legacy top-level `HOST[:PORT]` invocation remains supported as an alias.
 
 ## [1.2.0] - 2026-12-25
 
 ### Added
 
-- Added support for Python 3.11-3.13 (or in other words, lowered the minimum
-  Python version to 3.11).
+- Added support for Python 3.11-3.13 (or in other words, lowered the minimum Python version to 3.11).
 - (dev-only) Added Justfile recipes
   - `just test`: runs the test suite across Python 3.11-3.15
   - `just clean`: removes the `.venvs/` test suite environments
@@ -35,9 +31,7 @@ and this project adheres to
 
 ### Changed
 
-- Replaced pydantic with standard library to reduce install size by 7 MiB and
-  remove platform-dependent dependencies. I just like pydantic you know? If we
-  need to deserialize stuff, I'm trying msgspec since that's 0.5 MiB.
+- Replaced pydantic with standard library to reduce install size by 7 MiB and remove platform-dependent dependencies. I just like pydantic you know? If we need to deserialize stuff, I'm trying msgspec since that's 0.5 MiB.
 
 ## [1.1.1] - 2026-12-24
 
@@ -61,11 +55,9 @@ and this project adheres to
 ### Changed
 
 - Updated README installation instructions to show PyPI.
-- (refactor) Moved SRV resolution and address parsing/formatting to the
-  `Address` module.
+- (refactor) Moved SRV resolution and address parsing/formatting to the `Address` module.
 - (refactor) Unified omitted-entry reporting across all output formats.
-- (refactor) Consolidated Modpack classification so all formatters share the
-  same Mod and Creator DLC handling.
+- (refactor) Consolidated Modpack classification so all formatters share the same Mod and Creator DLC handling.
 
 ### Fixed
 
