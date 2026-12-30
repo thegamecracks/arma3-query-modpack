@@ -33,9 +33,9 @@ payload builders live in `tests/fixtures/a2s_stubs.py`.
 When making user-visible changes, add an entry under `[Unreleased]` in
 `CHANGELOG.md` using the `changelog-cli` skill.
 
-When finishing any change, stage new files before running pre-commit hooks, then
-run `prek run -q --all-files`. If hooks modify files, run it again, then stage
-all changes before committing. When finishing a Python change, also run
-`uv run pytest -q --tb=short`. When finishing an issue, include a closing
+When finishing a Python change, run `uv run pytest -q --tb=short`. The installed
+pre-commit hooks already run during commit, so there is no need to run `prek`
+separately before committing. If hooks modify files during the commit, stage
+those changes and retry the commit. When finishing an issue, include a closing
 keyword such as `Closes #N` in the commit message body of the primary
 implementation commit; follow-up fix commits do not need to repeat it.
