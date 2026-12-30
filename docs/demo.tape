@@ -20,11 +20,11 @@ Set Margin 20
 Set WaitTimeout 30s
 
 Hide
-Type "export PS1='$ '" Enter
-Type "uv tool uninstall arma3-query-modpack >/dev/null 2>&1 || true" Enter
-Type "clear && echo demo-''ready" Enter
+Type@0ms "export PS1='$ '" Enter
+Type@0ms "uv tool uninstall arma3-query-modpack >/dev/null 2>&1 || true" Enter
+Type@0ms "clear && echo demo-''ready" Enter
 Wait+Screen /demo-ready/
-Type "clear" Enter
+Type@0ms "clear" Enter
 Show
 
 Type "uv tool install arma3-query-modpack"

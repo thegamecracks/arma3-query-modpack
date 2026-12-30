@@ -22,11 +22,11 @@ Set MarginFill "#1e1e2e"
 Set Margin 20
 
 Hide
-Type "export PS1='$ '" Enter
-Type "uv tool uninstall arma3-query-modpack >/dev/null 2>&1 || true" Enter
-Type "uv tool install . && echo install-''ok" Enter
+Type@0ms "export PS1='$ '" Enter
+Type@0ms "uv tool uninstall arma3-query-modpack >/dev/null 2>&1 || true" Enter
+Type@0ms "uv tool install . && echo install-''ok" Enter
 Wait+Screen /install-ok/
-Type "clear" Enter
+Type@0ms "clear" Enter
 Show
 
 Type "arma3-query-modpack filter arma.thegamecracks.xyz"
