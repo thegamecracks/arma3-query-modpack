@@ -165,4 +165,3 @@ python-version = "3.11"
 # https://docs.astral.sh/uv/reference/settings/
 [tool.uv]
 exclude-newer = "7 days"
-exclude-newer-package = { uv-build = "3 days" }
