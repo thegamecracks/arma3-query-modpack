@@ -75,6 +75,10 @@ def release(requested_version: str) -> None:
     if capture(["git", "status", "--porcelain"], cwd=root):
         raise ReleaseError("working tree must be clean before cutting a release")  # noqa: TRY003
 
+    branch = capture(["git", "branch", "--show-current"], cwd=root)
+    if not branch:
+        raise ReleaseError("cannot cut a release from a detached HEAD")  # noqa: TRY003
+
     version_args = (
         ["--bump", requested_version]
         if requested_version in {"major", "minor", "patch"}
@@ -99,8 +103,7 @@ def release(requested_version: str) -> None:
     run(["git", "tag", tag], cwd=root)
 
     print(f"\nRelease {tag} is committed and tagged. Push it with:\n")
-    print("  git push")
-    print("  git push --tags")
+    print(f"  git push --atomic origin {branch} {tag}")
 
 
 def main(argv: list[str] | None = None) -> int:
