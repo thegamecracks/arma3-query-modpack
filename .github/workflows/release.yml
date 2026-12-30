@@ -82,14 +82,15 @@ jobs:
         run: |
           tag="${GITHUB_REF_NAME}"
           version="${tag#v}"
-          prerelease=()
+          prerelease=(--prerelease=false)
           case "${version}" in
-            *a[0-9]* | *b[0-9]* | *rc[0-9]*) prerelease+=(--prerelease) ;;
+            *a[0-9]* | *b[0-9]* | *rc[0-9]*) prerelease=(--prerelease=true) ;;
           esac
           notes="$(parse-changelog \
             --version-format '\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?' \
             CHANGELOG.md "${version}")"
           if gh release view "${tag}" >/dev/null 2>&1; then
-            gh release delete "${tag}" -y
+            gh release edit "${tag}" --title "${tag}" --notes "${notes}" "${prerelease[@]}"
+          else
+            gh release create "${tag}" --title "${tag}" --notes "${notes}" "${prerelease[@]}"
           fi
-          gh release create "${tag}" --title "${tag}" --notes "${notes}" "${prerelease[@]}"
