@@ -73,22 +73,40 @@ def load_rules(slug: str) -> ClientEventRules:
     return ClientEventRules.from_reader(Reader(data))
 
 
-def rules_with_dlc_id(slug: str, steam_id: int) -> ClientEventRules:
-    """Return fixture rules with one DLC Steam ID substituted."""
-    base = load_rules(slug)
-    payload = b"".join(base.rules.values())
-    old_id = (1681170).to_bytes(3, "little")
-    if payload.count(old_id) != 1:
-        msg = f"expected exactly one 3-byte DLC ID in {slug!r} fixture"
-        raise LookupError(msg)
+def _escape_rules(data: bytes) -> bytes:
+    escaped = bytearray()
+    for byte in data:
+        if byte == 0x01:
+            escaped.extend((0x01, 0x01))
+        elif byte == 0x00:
+            escaped.extend((0x01, 0x02))
+        elif byte == 0xFF:
+            escaped.extend((0x01, 0x03))
+        else:
+            escaped.append(byte)
+    return bytes(escaped)
 
-    payload = payload.replace(old_id, steam_id.to_bytes(3, "little"))
-    chunks = [payload[i : i + 125] for i in range(0, len(payload), 125)]
+
+def _chunk_rules(escaped_payload: bytes) -> ClientEventRules:
+    chunks = [escaped_payload[i : i + 125] for i in range(0, len(escaped_payload), 125)]
     total = len(chunks)
 
     return ClientEventRules(
         rules={bytes((index, total)): chunk for index, chunk in enumerate(chunks, start=1)},
     )
+
+
+def rules_with_dlc_id(slug: str, steam_id: int) -> ClientEventRules:
+    """Return fixture rules with one DLC Steam ID substituted."""
+    base = load_rules(slug)
+    payload = b"".join(base.rules.values())
+    old_id = _escape_rules((1681170).to_bytes(3, "little"))
+    if payload.count(old_id) != 1:
+        msg = f"expected exactly one 3-byte DLC ID in {slug!r} fixture"
+        raise LookupError(msg)
+
+    new_id = _escape_rules(steam_id.to_bytes(3, "little"))
+    return _chunk_rules(payload.replace(old_id, new_id))
 
 
 def rules_with_entries(entries: Sequence[tuple[int, bool, str]]) -> ClientEventRules:
@@ -106,12 +124,7 @@ def rules_with_entries(entries: Sequence[tuple[int, bool, str]]) -> ClientEventR
         payload.extend(encoded_name)
 
     payload.append(0)
-    chunks = [payload[i : i + 125] for i in range(0, len(payload), 125)]
-    total = len(chunks)
-
-    return ClientEventRules(
-        rules={bytes((index, total)): bytes(chunk) for index, chunk in enumerate(chunks, start=1)},
-    )
+    return _chunk_rules(_escape_rules(bytes(payload)))
 
 
 def rules_with_signatures(signatures: Sequence[str]) -> ClientEventRules:
@@ -125,12 +138,7 @@ def rules_with_signatures(signatures: Sequence[str]) -> ClientEventRules:
         payload.append(len(encoded_signature))
         payload.extend(encoded_signature)
 
-    chunks = [payload[i : i + 125] for i in range(0, len(payload), 125)]
-    total = len(chunks)
-
-    return ClientEventRules(
-        rules={bytes((index, total)): bytes(chunk) for index, chunk in enumerate(chunks, start=1)},
-    )
+    return _chunk_rules(_escape_rules(bytes(payload)))
 
 
 class StubA2S:
