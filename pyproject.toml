@@ -32,7 +32,7 @@ classifiers = [
 requires-python = ">=3.11"
 dependencies = [
     "dnspython>=2.9.2",
-    "little-a2s>=0.7.3",
+    "little-a2s>=1.0.0b1",
     "rich>=15.0.0",
 ]
 
@@ -165,3 +165,4 @@ python-version = "3.11"
 # https://docs.astral.sh/uv/reference/settings/
 [tool.uv]
 exclude-newer = "7 days"
+exclude-newer-package = { little-a2s = false }
