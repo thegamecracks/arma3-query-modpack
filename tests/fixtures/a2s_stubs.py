@@ -1,4 +1,8 @@
-"""Offline A2S client stubs backed by committed fixture captures."""
+"""Offline A2S client stubs backed by committed fixture captures.
+
+Synthetic Arma 3 rule payloads must be escape-encoded before chunking because
+little-a2s rejects unknown escape sequences.
+"""
 
 from __future__ import annotations
 
@@ -74,6 +78,7 @@ def load_rules(slug: str) -> ClientEventRules:
 
 
 def _escape_rules(data: bytes) -> bytes:
+    """Escape Arma 3 rule bytes before splitting them into response chunks."""
     escaped = bytearray()
     for byte in data:
         if byte == 0x01:
@@ -88,6 +93,7 @@ def _escape_rules(data: bytes) -> bytes:
 
 
 def _chunk_rules(escaped_payload: bytes) -> ClientEventRules:
+    """Split an already-escaped Arma 3 rule payload into one-based chunks."""
     chunks = [escaped_payload[i : i + 125] for i in range(0, len(escaped_payload), 125)]
     total = len(chunks)
 

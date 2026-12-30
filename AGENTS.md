@@ -9,7 +9,9 @@ When configuring or troubleshooting Python tooling, read the
 troubleshooting Markdown, link, or hook tooling, read the
 [rumdl](https://rumdl.dev/global-settings/),
 [lychee](https://lychee.cli.rs/guides/config/), or
-[prek](https://prek.j178.dev/llms.txt) docs.
+[prek](https://prek.j178.dev/llms.txt) docs. When upgrading or troubleshooting
+`little-a2s`, read its
+[documentation](https://little-a2s.readthedocs.io/en/latest/index.md).
 
 ## Domain language
 
