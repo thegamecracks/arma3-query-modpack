@@ -31,7 +31,7 @@ payload builders live in `tests/fixtures/a2s_stubs.py`.
 ## Workflow
 
 When making user-visible changes, add an entry under `[Unreleased]` in
-`CHANGELOG.md` using the `changelog-cli` skill.
+`CHANGELOG.md`.
 
 When finishing any change, stage new files before running pre-commit hooks, then
 run `prek run -q --all-files`. If hooks modify files, run it again, then stage
