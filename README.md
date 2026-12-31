@@ -34,9 +34,7 @@ a given server (see [Filtering installed mods](#filtering-installed-mods)).
 > I designed these features based on my technical knowledge of Arma 3 and used
 > my [python-template](https://github.com/thegamecracks/python-template) as a
 > baseline for quality assurance, but I did not hand-write the source code or
-> tests. I also don't have the expertise of ~~Dedmen~~ I mean, Bohemia
-> Interactive, to know how the Arma 3 Launcher and Real Virtuality work
-> definitively.
+> tests.
 
 ## Table of contents
 
