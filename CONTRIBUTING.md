@@ -11,6 +11,8 @@
   - [Dependency management](#dependency-management)
     - [Dependency cooldowns](#dependency-cooldowns)
   - [Releases](#releases)
+  - [AI usage](#ai-usage)
+    - [References](#references)
 
 <!--TOC-->
 
@@ -129,3 +131,45 @@ Pushing the tag triggers [release.yml](.github/workflows/release.yml) which
 builds and smoke-tests the wheel and source distribution, validates the tagged
 entry with `parse-changelog`, publishes to PyPI, and extracts content from the
 corresponding CHANGELOG.md entry to create a GitHub release.
+
+## AI usage
+
+You may use AI tools to help write code, tests, documentation, and other
+contributions, including fully automated contributions, as long as you disclose
+them and a human takes responsibility for the result.
+
+- **Human-submitted contributions**: disclose AI assistance in the pull request
+  description, including the tool, model, and what it helped with. Commit
+  trailers like `Assisted-by: <tool>` are welcome but optional. Human-submitted
+  pull request descriptions should be written by you, permitting translation or
+  grammar help from AI.
+- **Agent-authored submissions**: an agent may open an issue or pull request
+  without prior human review if the body starts with the automation preamble and
+  discloses its own tool and model. The responsible human is expected to answer
+  questions and respond to review feedback in their own words. Agents must not
+  post comments or review replies on a contributor's behalf.
+- **Understanding and accountability**: review and test your submissions. You
+  are accountable for it and should be able to explain it in your own words.
+- **Readiness**: do not implement an issue until maintainers have agreed on the
+  design or approach in the issue or a linked discussion. If that is unclear,
+  ask before writing code. Writing code is cheap; designing the right solution
+  is not.
+- **Discussion**: write your own comments and review replies. AI may be used for
+  translation or grammar editing, but it should be your own thoughts. When
+  quoting AI output as evidence, mark it clearly as quoted or fenced text.
+- **Reviewability**: a contribution should be worth the maintainer time it takes
+  to review. Low-effort or unreviewed submissions may be closed without review.
+
+When an agent posts an issue or pull request, start the body with:
+
+```markdown
+> [!CAUTION]
+>
+> This <issue|pull request> was automated by an agent.
+```
+
+### References
+
+- <https://pandas.pydata.org/docs/dev/development/contributing.html#automated-contributions-policy>
+- <https://github.com/llvm/llvm-project/blob/main/llvm/docs/AIToolPolicy.md>
+- <https://jacobtomlinson.dev/posts/2026/guiding-your-contributors-agents-to-better-behaviours/>
