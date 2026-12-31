@@ -23,6 +23,7 @@
 - [prek](https://prek.j178.dev/installation/#package-managers) for pre-commit
   hooks (or [pre-commit](https://pre-commit.com/))
   - `uv tool install prek` or `uv tool install pre-commit`
+- [just](https://just.systems/man/en/) for test recipes
 
 ## Pre-commit hooks
 
@@ -41,6 +42,8 @@ For maintainers, they can bump pre-commit hooks with `prek update` and
 
 ```bash
 uv run pytest  # runs --cov by default from [tool.pytest]
+just test      # runs the test suite on Python 3.11-3.15
+just test 3.12 # runs the test suite on one Python version
 ```
 
 Coverage may fail under a specific threshold if configured in
@@ -128,8 +131,7 @@ This will update the changelog heading and links, bump the version with
 tag, and give you the Git command to push.
 
 Pushing the tag triggers [release.yml](.github/workflows/release.yml) which
-builds and smoke-tests the wheel and source distribution, validates the tagged
-entry with `parse-changelog`, publishes to PyPI, and extracts content from the
+builds and tests the package, publishes to PyPI, and extracts content from the
 corresponding CHANGELOG.md entry to create a GitHub release.
 
 ## AI usage
