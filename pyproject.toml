@@ -162,6 +162,17 @@ whole-words = true
 [tool.ty.environment]
 python-version = "3.11"
 
+# https://github.com/crate-ci/typos/blob/main/docs/reference.md#example-configurations
+[tool.typos.default]
+extend-ignore-re = [
+    # Ignore lines ending with `# typos: ignore` (or //)
+    '(?Rm)^.*(#|//)\s*typos: ignore',
+    # Ignore the line after `# typos: ignore` (or //)
+    '(#|//)\\s*typos: ignore\n.*',
+    # Ignore blocks between `# typos: disable` and `# typos: enable` (or //, or reStructuredText ..)
+    '(?s)(#|//|..)\s*typos: disable.*?\n\s*(#|//|..)\s*typos: enable',
+]
+
 # https://docs.astral.sh/uv/reference/settings/
 [tool.uv]
 exclude-newer = "7 days"
